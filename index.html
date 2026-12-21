@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ZeusBox 3D — Gerador de Caixa MDF</title>
+<style>
+:root{--bg:#0b0f17;--panel:#121a28;--panel2:#182338;--line:#26354f;--txt:#eef3fb;--mut:#93a5bf;--acc:#f5b942;--acc2:#ff8a3d;--ok:#3ddc97}
+*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,Segoe UI,Roboto,Arial,sans-serif;background:radial-gradient(1000px 600px at 80% -10%,#1d2c47,var(--bg));color:var(--txt)}
+header{display:flex;align-items:center;gap:14px;padding:14px 20px;border-bottom:1px solid var(--line);background:rgba(10,15,24,.75);backdrop-filter:blur(8px);position:sticky;top:0;z-index:5}
+.logo{width:44px;height:44px;border-radius:12px;background:linear-gradient(135deg,var(--acc),var(--acc2));display:grid;place-items:center;font-size:24px;box-shadow:0 8px 24px rgba(245,185,66,.35)}
+h1{font-size:20px;margin:0;letter-spacing:.3px}h1 b{color:var(--acc)}header p{margin:2px 0 0;color:var(--mut);font-size:12.5px}
+.sp{flex:1}.badge{border:1px solid var(--line);background:var(--panel);padding:7px 11px;border-radius:999px;font-size:12px;color:var(--mut)}.badge b{color:var(--ok)}
+main{display:grid;grid-template-columns:360px 1fr;gap:16px;padding:16px;max-width:1720px;margin:auto}
+@media(max-width:980px){main{grid-template-columns:1fr}}
+.card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:18px;padding:16px;box-shadow:0 14px 34px rgba(0,0,0,.35)}
+.card h2{font-size:13px;text-transform:uppercase;letter-spacing:1.4px;color:var(--acc);margin:18px 0 10px}.card h2:first-child{margin-top:0}
+.row{display:grid;grid-template-columns:1fr 92px;gap:10px;align-items:center;margin:9px 0}
+label{font-size:13px;color:#cbd8ec}label small{display:block;color:var(--mut);font-size:11px;margin-top:2px}
+input[type=number],input[type=text],select{width:100%;background:#0c1422;border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:9px 10px;font-size:14px;outline:none}
+input:focus,select:focus{border-color:var(--acc)}
+input[type=range]{width:100%;accent-color:var(--acc)}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:9px}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.seg{display:flex;flex-wrap:wrap;gap:7px}.seg button,.preset{cursor:pointer;border:1px solid var(--line);background:#0c1422;color:var(--mut);padding:8px 11px;border-radius:999px;font-size:12.5px;transition:.15s}
+.seg button:hover,.preset:hover{color:var(--txt);border-color:var(--acc)}.seg button.on{background:linear-gradient(135deg,var(--acc),var(--acc2));color:#201304;font-weight:700;border-color:transparent}
+.switch{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px dashed #22314b;font-size:13px}
+.switch input{width:20px;height:20px;accent-color:var(--acc)}
+.btn{cursor:pointer;border:0;border-radius:12px;padding:12px 14px;font-weight:800;font-size:14px;background:linear-gradient(135deg,var(--acc),var(--acc2));color:#201304;width:100%}
+.btn.alt{background:#0c1422;color:var(--txt);border:1px solid var(--line)}.btn:hover{filter:brightness(1.08)}
+#view{height:640px;border-radius:14px;overflow:hidden;position:relative;background:radial-gradient(700px 420px at 50% 20%,#22365a,#0a101c 70%)}
+#view canvas{display:block}.hud{position:absolute;left:12px;bottom:12px;background:rgba(8,12,20,.72);border:1px solid var(--line);padding:8px 11px;border-radius:10px;font-size:12px;color:var(--mut);pointer-events:none}
+.tabs{display:flex;gap:8px;margin-bottom:12px}.tabs button{cursor:pointer;border:1px solid var(--line);background:#0c1422;color:var(--mut);padding:9px 14px;border-radius:999px;font-weight:700}.tabs button.on{background:var(--acc);color:#201304;border-color:transparent}
+#layout{background:#f7f3ea;border-radius:14px;padding:10px;overflow:auto;max-height:640px;display:none}#layout svg{width:100%;height:auto}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:12px}@media(max-width:700px){.stats{grid-template-columns:1fr 1fr}}
+.stat{background:#0c1422;border:1px solid var(--line);border-radius:14px;padding:12px}.stat b{font-size:19px;color:var(--acc);display:block}.stat span{font-size:11.5px;color:var(--mut)}
+table{width:100%;border-collapse:collapse;font-size:12.5px}td,th{padding:7px 6px;border-bottom:1px solid #22314b;text-align:left}th{color:var(--mut)}
+.note{font-size:12px;color:var(--mut);line-height:1.55}.exports{display:grid;grid-template-columns:1fr 1fr 1fr;gap:9px;margin-top:12px}
+footer{text-align:center;color:var(--mut);font-size:12px;padding:8px 16px 26px}
+</style>
+<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}</script>
+</head>
+<body>
+<header><div class="logo">📦</div><div><h1>Zeus<b>Box</b> 3D</h1><p>Gerador profissional de caixas em MDF para corte a laser</p></div><div class="sp"></div><div class="badge">Exportação <b>SVG · DXF · PNG</b></div></header>
+<main>
+<section class="card">
+<h2>📐 Dimensões externas (mm)</h2>
+<div class="grid3">
+<div><label>Largura</label><input type="number" id="W" value="300" min="60" max="1200"></div>
+<div><label>Profundidade</label><input type="number" id="D" value="200" min="60" max="1200"></div>
+<div><label>Altura</label><input type="number" id="H" value="150" min="40" max="900"></div>
+</div>
+<div class="row"><label>Espessura do MDF</label><select id="T"><option>2.5</option><option selected>3</option><option>4</option><option>6</option><option>9</option><option>12</option><option>15</option></select></div>
+<div class="row"><label>Kerf / compensação do laser<small>folga do corte, em mm</small></label><input type="number" id="kerf" value="0.15" step="0.05" min="0" max="1"></div>
+
+<h2>🎁 Tampa</h2>
+<div class="seg" id="lidSeg">
+<button data-v="none">Sem tampa</button><button data-v="encaixe" class="on">Encaixe</button><button data-v="sobreposta">Sobreposta</button><button data-v="deslizante">Deslizante</button><button data-v="articulada">Articulada · dobradiça MDF</button>
+</div>
+<div class="row"><label>Abertura da tampa<small>ângulo da articulada / deslize</small></label><input type="number" id="open" value="35" min="0" max="115"></div>
+<input type="range" id="openR" min="0" max="115" value="35">
+
+<h2>🧩 Encaixes (finger joints)</h2>
+<div class="row"><label>Quantidade de encaixes<small>por aresta vertical</small></label><input type="number" id="fingers" value="5" min="2" max="24"></div>
+<input type="range" id="fingersR" min="2" max="24" value="5">
+<div class="row"><label>Tamanho do dente (mm)<small>0 = automático pela altura</small></label><input type="number" id="fingerSize" value="0" min="0" max="80"></div>
+<div class="row"><label>Estilo dos cantos</label><select id="corner"><option value="reto">Reto</option><option value="arredondado">Arredondado</option><option value="chanfrado">Chanfrado</option></select></div>
+
+<h2>🗂️ Interior e detalhes</h2>
+<div class="grid2">
+<div><label>Divisórias ↔ largura</label><input type="number" id="divX" value="1" min="0" max="8"></div>
+<div><label>Divisórias ↕ profundidade</label><input type="number" id="divY" value="0" min="0" max="8"></div>
+</div>
+<div class="switch"><span>🦶 Pezinhos</span><input type="checkbox" id="feet" checked></div>
+<div class="switch"><span>✋ Alças vazadas (frente/trás)</span><input type="checkbox" id="handles"></div>
+<div class="switch"><span>✋ Alças nas laterais</span><input type="checkbox" id="handlesSide"></div>
+<div class="row"><label>Cor / acabamento</label><select id="color"><option value="#c89b62">MDF cru</option><option value="#8a5a33">Imbuia</option><option value="#5b3a22">Nogueira</option><option value="#e8e2d4">Branco</option><option value="#2b2f36">Preto</option><option value="#7a1f1f">Vinho</option></select></div>
+<div style="margin-top:10px"><label>✍️ Gravação na frente / tampa</label><input type="text" id="engrave" value="SUBLIMART" maxlength="28"></div>
+
+<h2>👁️ Visualização</h2>
+<div class="row"><label>Vista explodida</label><input type="number" id="explode" value="0" min="0" max="100"></div>
+<input type="range" id="explodeR" min="0" max="100" value="0">
+<div class="switch"><span>Mostrar encaixes em 3D</span><input type="checkbox" id="showJoints" checked></div>
+
+<h2>⚡ Presets</h2>
+<div class="seg">
+<button class="preset" data-p="vinho">🍷 Vinho</button><button class="preset" data-p="organizadora">🗄️ Organizadora</button><button class="preset" data-p="presente">🎁 Presente</button><button class="preset" data-p="ferramentas">🧰 Ferramentas</button><button class="preset" data-p="joias">💍 Joias</button>
+</div>
+<p class="note">💡 Arraste no 3D para girar, role para zoom. Antes de cortar, teste o kerf numa sobra do mesmo MDF.</p>
+</section>
+
+<section>
+<div class="card">
+<div class="tabs"><button id="tab3d" class="on">🧊 Preview 3D</button><button id="tab2d">✂️ Plano de corte 2D</button></div>
+<div id="view"><div class="hud">🖱️ arrastar = girar · scroll = zoom · botão direito = mover</div></div>
+<div id="layout"></div>
+<div class="stats">
+<div class="stat"><b id="stArea">–</b><span>área de MDF</span></div>
+<div class="stat"><b id="stSheets">–</b><span>chapas 600×400 mm</span></div>
+<div class="stat"><b id="stWeight">–</b><span>peso estimado</span></div>
+<div class="stat"><b id="stCut">–</b><span>comprimento de corte</span></div>
+</div>
+<div class="exports">
+<button class="btn" id="dlSvg">⬇ Exportar SVG</button>
+<button class="btn" id="dlDxf">⬇ Exportar DXF</button>
+<button class="btn alt" id="dlPng">🖼 PNG do 3D</button>
+</div>
+</div>
+<div class="card" style="margin-top:16px"><h2>🧾 Lista de peças</h2><div id="parts"></div>
+<p class="note">Medidas em milímetros. Encaixes já consideram a espessura e o kerf informado. Na tampa articulada, os knuckles da dobradiça são cortados na própria tampa/traseira e usam pino de madeira/metal de Ø4&nbsp;mm (furos incluídos no plano).</p></div>
+</section>
+</main>
+<footer>Criado por Adonias Nascimento · ZeusBox 3D — confira sempre uma peça de teste antes da produção.</footer>
+
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+const $=id=>document.getElementById(id);
+let lid='encaixe';
+const S=()=>({W:+$('W').value,D:+$('D').value,H:+$('H').value,t:+$('T').value,kerf:+$('kerf').value,
+ fingers:Math.max(2,+$('fingers').value|0),fingerSize:+$('fingerSize').value,corner:$('corner').value,
+ divX:+$('divX').value|0,divY:+$('divY').value|0,feet:$('feet').checked,handles:$('handles').checked,
+ handlesSide:$('handlesSide').checked,color:$('color').value,engrave:$('engrave').value.trim(),
+ open:+$('open').value,explode:+$('explode').value/100,showJoints:$('showJoints').checked,lid});
+
+/* ---------- geometria 2D dos painéis ---------- */
+// perfil de uma aresta: 'tab' dentes pra fora, 'slot' dentes pra dentro, 'flat'
+function edgePts(x1,y1,x2,y2,nx,ny,type,n,d){
+  if(type==='flat'||n<1)return[[x2,y2]];
+  const pts=[],seg=2*n-1;
+  for(let i=0;i<seg;i++){
+    const a=i/seg,b=(i+1)/seg,tab=i%2===0;
+    const off=type==='tab'?(tab?d:0):(tab?-d:0);
+    if(i===0)pts.push([x1+nx*off,y1+ny*off]);
+    pts.push([x1+(x2-x1)*b+nx*off,y1+(y2-y1)*b+ny*off]);
+    if(i<seg-1){const off2=type==='tab'?(!tab?d:0):(!tab?-d:0);
+      pts.push([x1+(x2-x1)*b+nx*off2,y1+(y2-y1)*b+ny*off2]);}
+  }
+  return pts;
+}
+function outline(w,h,e,n,d){
+  let p=[[0,0]];
+  p=p.concat(edgePts(0,0,w,0,0,-1,e.top,n,d));
+  p=p.concat(edgePts(w,0,w,h,1,0,e.right,n,d));
+  p=p.concat(edgePts(w,h,0,h,0,1,e.bottom,n,d));
+  p=p.concat(edgePts(0,h,0,0,-1,0,e.left,n,d));
+  return p;
+}
+function panels(s){
+  const {W,D,H,t}=s,d=t+s.kerf,n=s.fingers,list=[];
+  const add=(name,w,h,e,extra={})=>list.push({name,w,h,pts:outline(w,h,e,n,d),...extra});
+  const F={top:'flat',bottom:'tab',left:'tab',right:'tab'};
+  const Sd={top:'flat',bottom:'tab',left:'slot',right:'slot'};
+  add('Frente',W,H,F,{handle:s.handles,text:s.engrave});
+  add('Traseira',W,H,s.lid==='articulada'?{...F,top:'tab'}:F,{handle:s.handles,hinge:s.lid==='articulada'});
+  add('Lateral esquerda',D-2*t,H,Sd,{handle:s.handlesSide});
+  add('Lateral direita',D-2*t,H,Sd,{handle:s.handlesSide});
+  add('Fundo',W,D,{top:'slot',bottom:'slot',left:'slot',right:'slot'});
+  if(s.lid==='encaixe'){add('Tampa',W,D,{top:'flat',bottom:'flat',left:'flat',right:'flat'},{text:s.engrave,flat:true});
+    add('Encaixe interno da tampa',W-2*t-1,D-2*t-1,{top:'flat',bottom:'flat',left:'flat',right:'flat'},{flat:true});}
+  if(s.lid==='sobreposta'){add('Tampa sobreposta',W+2*t,D+2*t,{top:'flat',bottom:'flat',left:'flat',right:'flat'},{text:s.engrave,flat:true});
+    add('Aba da tampa ×2',W,24,{top:'flat',bottom:'flat',left:'flat',right:'flat'},{flat:true,qty:2});
+    add('Aba lateral da tampa ×2',D,24,{top:'flat',bottom:'flat',left:'flat',right:'flat'},{flat:true,qty:2});}
+  if(s.lid==='deslizante'){add('Tampa deslizante',W-2*t,D,{top:'flat',bottom:'flat',left:'flat',right:'flat'},{text:s.engrave,flat:true});
+    add('Trilho/guia ×2',D,14,{top:'flat',bottom:'flat',left:'flat',right:'flat'},{flat:true,qty:2});}
+  if(s.lid==='articulada'){add('Tampa articulada (dobradiça MDF)',W,D,{top:'tab',bottom:'flat',left:'flat',right:'flat'},{text:s.engrave,hinge:true});}
+  for(let i=0;i<s.divX;i++)add('Divisória vertical '+(i+1),D-2*t,H-t,{top:'flat',bottom:'tab',left:'flat',right:'flat'});
+  for(let i=0;i<s.divY;i++)add('Divisória horizontal '+(i+1),W-2*t,H-t,{top:'flat',bottom:'tab',left:'flat',right:'flat'});
+  if(s.feet)add('Pezinho ×4',34,34,{top:'flat',bottom:'flat',left:'flat',right:'flat'},{flat:true,qty:4});
+  return list;
+}
+function layoutPanels(s){
+  const ps=panels(s),gap=18,maxW=Math.max(700,s.W+80);let x=gap,y=gap,rowH=0;
+  for(const p of ps){const w=p.w+2*s.t,h=p.h+2*s.t;
+    if(x+w>maxW&&x>gap){x=gap;y+=rowH+gap+22;rowH=0}
+    p.x=x+s.t;p.y=y+s.t;rowH=Math.max(rowH,h);x+=w+gap;}
+  return{ps,width:maxW,height:y+rowH+gap+22};
+}
+function pathD(pts,ox=0,oy=0){return 'M'+pts.map(p=>`${(p[0]+ox).toFixed(2)},${(p[1]+oy).toFixed(2)}`).join(' L')+' Z'}
+function svgString(s){
+  const{ps,width,height}=layoutPanels(s);let out='';
+  for(const p of ps){
+    out+=`<path d="${pathD(p.pts,p.x,p.y)}" fill="none" stroke="#111" stroke-width="0.6"/>`;
+    if(p.handle){const cx=p.x+p.w/2,cy=p.y+Math.min(42,p.h*0.25);
+      out+=`<ellipse cx="${cx}" cy="${cy}" rx="${Math.min(55,p.w*0.22)}" ry="13" fill="none" stroke="#d00" stroke-width="0.6"/>`;}
+    if(p.hinge){for(let i=0;i<s.fingers;i++){const cx=p.x+p.w*(i+0.5)/s.fingers;
+      out+=`<circle cx="${cx.toFixed(1)}" cy="${(p.y-2).toFixed(1)}" r="2" fill="none" stroke="#00a" stroke-width="0.6"/>`;}}
+    if(p.text)out+=`<text x="${p.x+p.w/2}" y="${p.y+p.h/2}" font-size="${Math.max(14,Math.min(42,p.w/9))}" text-anchor="middle" font-family="Arial" font-weight="bold" fill="#06c">${p.text.replace(/[<>&]/g,'')}</text>`;
+    out+=`<text x="${p.x}" y="${p.y+p.h+s.t+14}" font-size="12" font-family="Arial" fill="#555">${p.name} — ${Math.round(p.w)}×${Math.round(p.h)} mm</text>`;
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}mm" height="${height}mm" viewBox="0 0 ${width} ${height}"><rect width="100%" height="100%" fill="#f7f3ea"/>${out}</svg>`;
+}
+function dxfString(s){
+  const{ps}=layoutPanels(s);let o='0\nSECTION\n2\nENTITIES\n';
+  const poly=(pts,ox,oy,layer)=>{o+=`0\nLWPOLYLINE\n8\n${layer}\n90\n${pts.length}\n70\n1\n`;
+    for(const p of pts)o+=`10\n${(p[0]+ox).toFixed(3)}\n20\n${-(p[1]+oy).toFixed(3)}\n`;};
+  for(const p of ps){poly(p.pts,p.x,p.y,'CORTE');
+    if(p.handle){const cx=p.x+p.w/2,cy=p.y+Math.min(42,p.h*0.25),rx=Math.min(55,p.w*0.22),pts=[];
+      for(let i=0;i<36;i++){const a=i/36*Math.PI*2;pts.push([cx+Math.cos(a)*rx,cy+Math.sin(a)*13])}
+      poly(pts,0,0,'ALCA');}
+    if(p.hinge)for(let i=0;i<s.fingers;i++){const cx=p.x+p.w*(i+0.5)/s.fingers;
+      o+=`0\nCIRCLE\n8\nDOBRADICA\n10\n${cx.toFixed(3)}\n20\n${(-(p.y-2)).toFixed(3)}\n40\n2\n`;}}
+  return o+'0\nENDSEC\n0\nEOF\n';
+}
+
+/* ---------- 3D ---------- */
+const view=$('view');
+const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true,alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+view.appendChild(renderer.domElement);
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(42,1,1,5000);
+const controls=new OrbitControls(camera,renderer.domElement);
+controls.enableDamping=true;controls.maxPolarAngle=Math.PI*0.52;
+scene.add(new THREE.HemisphereLight(0xffffff,0x33415e,1.15));
+const sun=new THREE.DirectionalLight(0xffe2b0,2.4);sun.position.set(320,520,260);sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);scene.add(sun);
+const fill=new THREE.DirectionalLight(0x9fc2ff,.7);fill.position.set(-350,220,-300);scene.add(fill);
+const ground=new THREE.Mesh(new THREE.CircleGeometry(900,64),new THREE.ShadowMaterial({opacity:.32}));
+ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+const grid=new THREE.PolarGridHelper(620,12,7,64,0x35507c,0x22365a);grid.position.y=-.5;scene.add(grid);
+
+function woodTex(base){
+  const c=document.createElement('canvas');c.width=512;c.height=512;const g=c.getContext('2d');
+  g.fillStyle=base;g.fillRect(0,0,512,512);
+  for(let i=0;i<150;i++){g.strokeStyle=`rgba(${60+Math.random()*60|0},${35+Math.random()*40|0},15,${.05+Math.random()*.13})`;
+    g.lineWidth=.6+Math.random()*2.2;g.beginPath();const y=Math.random()*512;
+    g.moveTo(0,y);for(let x=0;x<=512;x+=32)g.lineTo(x,y+Math.sin(x/70+i)*3+(Math.random()-.5)*2);g.stroke();}
+  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;return t;
+}
+function textPlane(text,w,h){
+  const c=document.createElement('canvas');c.width=1024;c.height=256;const g=c.getContext('2d');
+  g.clearRect(0,0,1024,256);g.font='800 118px Arial';g.textAlign='center';g.textBaseline='middle';
+  g.fillStyle='rgba(70,42,18,.88)';g.fillText(text,512,132,940);
+  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;
+  return new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:t,transparent:true}));
+}
+let boxGroup=null;
+function build(){
+  const s=S();
+  if(boxGroup){scene.remove(boxGroup);boxGroup.traverse(o=>{o.geometry?.dispose?.()})}
+  boxGroup=new THREE.Group();scene.add(boxGroup);
+  const tex=woodTex(s.color);
+  const mat=new THREE.MeshStandardMaterial({map:tex,roughness:.72,metalness:.02});
+  const edge=new THREE.MeshStandardMaterial({color:new THREE.Color(s.color).multiplyScalar(.62),roughness:.9});
+  const dark=new THREE.MeshStandardMaterial({color:0x1a120a,roughness:1});
+  const parts=[];
+  const add=(mesh,dir=[0,0,0])=>{mesh.castShadow=true;mesh.receiveShadow=true;
+    mesh.userData.base=mesh.position.clone();mesh.userData.dir=new THREE.Vector3(...dir);
+    boxGroup.add(mesh);parts.push(mesh);return mesh};
+  const panel=(w,h,d,x,y,z,dir)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
+    m.position.set(x,y,z);return add(m,dir)};
+  const{W,D,H,t}=s,footH=s.feet?16:0,y0=footH;
+  panel(W,H,t,0,y0+H/2,D/2-t/2,[0,0,1]);                 // frente
+  panel(W,H,t,0,y0+H/2,-D/2+t/2,[0,0,-1]);               // traseira
+  panel(t,H,D-2*t,-W/2+t/2,y0+H/2,0,[-1,0,0]);
+  panel(t,H,D-2*t,W/2-t/2,y0+H/2,0,[1,0,0]);
+  panel(W,t,D,0,y0+t/2,0,[0,-.6,0]);                     // fundo
+  // encaixes verticais aparentes nos 4 cantos
+  if(s.showJoints){
+    const segH=H/(2*s.fingers-1);
+    for(const sx of[-1,1])for(const sz of[-1,1])for(let i=0;i<2*s.fingers-1;i++){
+      if(i%2)continue;
+      const m=new THREE.Mesh(new THREE.BoxGeometry(t+.7,segH*.94,t+.7),edge);
+      m.position.set(sx*(W/2-t/2),y0+segH*(i+.5),sz*(D/2-t/2));add(m,[sx*.35,0,sz*.35]);}
+    const nB=Math.max(3,Math.round(W/45)),segW=W/(2*nB-1);
+    for(const sz of[-1,1])for(let i=0;i<2*nB-1;i+=2){
+      const m=new THREE.Mesh(new THREE.BoxGeometry(segW*.92,t+.7,t+.7),edge);
+      m.position.set(-W/2+segW*(i+.5),y0+t/2,sz*(D/2-t/2));add(m,[0,0,sz*.3]);}
+  }
+  // divisórias
+  for(let i=1;i<=s.divX;i++)panel(t,H-t,D-2*t,-W/2+W*i/(s.divX+1),y0+(H+t)/2,0,[0,.45,0]);
+  for(let i=1;i<=s.divY;i++)panel(W-2*t,H-t,t,0,y0+(H+t)/2,-D/2+D*i/(s.divY+1),[0,.45,0]);
+  // pezinhos
+  if(s.feet)for(const sx of[-1,1])for(const sz of[-1,1])
+    panel(34,footH,34,sx*(W/2-34),footH/2,sz*(D/2-34),[0,-.8,0]);
+  // alças vazadas (anel escuro)
+  const handle=(x,y,z,ry)=>{
+    const shape=new THREE.Shape();shape.absellipse(0,0,Math.min(55,W*.2),13,0,Math.PI*2);
+    const hole=new THREE.Path();hole.absellipse(0,0,Math.min(55,W*.2)-7,7,0,Math.PI*2,true);shape.holes.push(hole);
+    const m=new THREE.Mesh(new THREE.ExtrudeGeometry(shape,{depth:2,bevelEnabled:false}),dark);
+    m.position.set(x,y,z);m.rotation.y=ry;add(m,[Math.sin(ry),0,Math.cos(ry)]);};
+  if(s.handles){handle(0,y0+H-42,D/2+1,0);handle(0,y0+H-42,-D/2-3,Math.PI)}
+  if(s.handlesSide){handle(-W/2-3,y0+H-42,0,-Math.PI/2);handle(W/2+1,y0+H-42,0,Math.PI/2)}
+  // gravação frente
+  if(s.engrave){const tp=textPlane(s.engrave,Math.min(W*.8,340),Math.min(W*.2,85));
+    tp.position.set(0,y0+H*.48,D/2+1.2);add(tp,[0,0,1.15]);}
+  // tampa
+  const topY=y0+H;
+  const lidPlate=(w,d,x,y,z,dir=[0,1,0],parent=null)=>{
+    let mesh;
+    if(s.corner==='arredondado'){
+      const r=Math.min(18,w/4,d/4),sh=new THREE.Shape(),x0=-w/2,y0s=-d/2;
+      sh.moveTo(x0+r,y0s);sh.lineTo(x0+w-r,y0s);sh.quadraticCurveTo(x0+w,y0s,x0+w,y0s+r);
+      sh.lineTo(x0+w,y0s+d-r);sh.quadraticCurveTo(x0+w,y0s+d,x0+w-r,y0s+d);
+      sh.lineTo(x0+r,y0s+d);sh.quadraticCurveTo(x0,y0s+d,x0,y0s+d-r);
+      sh.lineTo(x0,y0s+r);sh.quadraticCurveTo(x0,y0s,x0+r,y0s);
+      mesh=new THREE.Mesh(new THREE.ExtrudeGeometry(sh,{depth:t,bevelEnabled:false}),mat);
+      mesh.rotation.x=-Math.PI/2;mesh.position.set(x,y+t/2,z);
+    }else{mesh=new THREE.Mesh(new THREE.BoxGeometry(w,t,d),mat);mesh.position.set(x,y,z)}
+    mesh.castShadow=true;mesh.receiveShadow=true;
+    if(parent){parent.add(mesh)}else{mesh.userData.base=mesh.position.clone();
+      mesh.userData.dir=new THREE.Vector3(...dir);boxGroup.add(mesh);parts.push(mesh)}
+    return mesh};
+  if(s.lid==='encaixe'){
+    lidPlate(W,D,0,topY+t/2,0);panel(W-2*t-1,t,D-2*t-1,0,topY-t/2,0,[0,.75,0]);
+    if(s.engrave){const tp=textPlane(s.engrave,Math.min(W*.75,320),80);
+      tp.rotation.x=-Math.PI/2;tp.position.set(0,topY+t+1.2,0);add(tp,[0,1.15,0]);}
+  }
+  if(s.lid==='sobreposta'){
+    lidPlate(W+2*t,D+2*t,0,topY+t/2,0);
+    panel(W,24,t,0,topY-12,D/2+t/2,[0,.8,.3]);panel(W,24,t,0,topY-12,-D/2-t/2,[0,.8,-.3]);
+    panel(t,24,D,-W/2-t/2,topY-12,0,[-.3,.8,0]);panel(t,24,D,W/2+t/2,topY-12,0,[.3,.8,0]);
+  }
+  if(s.lid==='deslizante'){
+    panel(t,12,D,-W/2+t*1.5,topY-6,0,[-.4,.5,0]);panel(t,12,D,W/2-t*1.5,topY-6,0,[.4,.5,0]);
+    const slide=(s.open/115)*W*.72;
+    lidPlate(W-2*t,D,slide,topY+t/2,0,[.4,1,0]);
+    const knob=new THREE.Mesh(new THREE.CylinderGeometry(11,11,10,28),edge);
+    knob.position.set(slide,topY+t+5,D/2-26);add(knob,[.4,1.1,0]);
+  }
+  if(s.lid==='articulada'){
+    // dobradiça MDF: knuckles alternados tampa/caixa + pino
+    const pivot=new THREE.Group();pivot.position.set(0,topY+t/2,-D/2);boxGroup.add(pivot);
+    const lidMesh=new THREE.Mesh(new THREE.BoxGeometry(W,t,D),mat);
+    lidMesh.position.set(0,0,D/2);lidMesh.castShadow=true;pivot.add(lidMesh);
+    if(s.engrave){const tp=textPlane(s.engrave,Math.min(W*.75,320),80);
+      tp.rotation.x=-Math.PI/2;tp.position.set(0,t/2+1.2,D/2);pivot.add(tp);}
+    const n=s.fingers,seg=W/(2*n-1),r=Math.max(7,t*2.1);
+    for(let i=0;i<2*n-1;i++){
+      const cyl=new THREE.Mesh(new THREE.CylinderGeometry(r,r,seg*.92,22),i%2?edge:mat);
+      cyl.rotation.z=Math.PI/2;cyl.castShadow=true;
+      cyl.position.set(-W/2+seg*(i+.5),0,0);
+      if(i%2===0)pivot.add(cyl);else{cyl.position.y=topY+t/2;cyl.position.z=-D/2;add(cyl,[0,.25,-.6])}
+    }
+    const pin=new THREE.Mesh(new THREE.CylinderGeometry(2.2,2.2,W+16,16),
+      new THREE.MeshStandardMaterial({color:0xb9c4d4,metalness:.85,roughness:.3}));
+    pin.rotation.z=Math.PI/2;pin.position.set(0,topY+t/2,-D/2);add(pin,[0,.3,-.8]);
+    pivot.rotation.x=-THREE.MathUtils.degToRad(Math.min(115,s.open));
+    pivot.userData.base=pivot.position.clone();pivot.userData.dir=new THREE.Vector3(0,1,-.25);parts.push(pivot);
+  }
+  // vista explodida
+  const ex=s.explode*Math.max(W,D)*.42;
+  for(const p of parts)if(p.userData.base)p.position.copy(p.userData.base).addScaledVector(p.userData.dir,ex);
+  // enquadramento
+  const R=Math.max(W,D,H)*1.55;
+  if(!build.done){camera.position.set(R*.95,R*.72,R*1.05);build.done=true}
+  controls.target.set(0,(H+footH)*.48,0);controls.update();
+  sun.shadow.camera.left=-R;sun.shadow.camera.right=R;sun.shadow.camera.top=R;sun.shadow.camera.bottom=-R;
+  updateInfo(s);
+}
+function updateInfo(s){
+  const ps=panels(s);let area=0,cut=0;
+  for(const p of ps){const q=p.qty||1;area+=p.w*p.h*q;
+    let per=0;for(let i=0;i<p.pts.length;i++){const a=p.pts[i],b=p.pts[(i+1)%p.pts.length];
+      per+=Math.hypot(b[0]-a[0],b[1]-a[1])}cut+=per*q;}
+  $('stArea').textContent=(area/1e6).toFixed(2)+' m²';
+  $('stSheets').textContent=Math.max(1,Math.ceil(area/(600*400)*1.18));
+  $('stWeight').textContent=(area/1e6*(s.t/1000)*750).toFixed(1)+' kg';
+  $('stCut').textContent=(cut/1000).toFixed(1)+' m';
+  $('parts').innerHTML='<table><tr><th>Peça</th><th>Medida (mm)</th><th>Qtd</th></tr>'+
+    ps.map(p=>`<tr><td>${p.name}</td><td>${Math.round(p.w)} × ${Math.round(p.h)}</td><td>${p.qty||1}</td></tr>`).join('')+'</table>';
+  $('layout').innerHTML=svgString(s);
+}
+function resize(){const w=view.clientWidth,h=view.clientHeight;
+  renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix()}
+new ResizeObserver(resize).observe(view);resize();
+(function loop(){requestAnimationFrame(loop);controls.update();renderer.render(scene,camera)})();
+
+/* ---------- UI ---------- */
+let timer;const rebuild=()=>{clearTimeout(timer);timer=setTimeout(build,30)};
+document.querySelectorAll('input,select').forEach(el=>el.addEventListener('input',()=>{
+  if(el.id==='openR')$('open').value=el.value; if(el.id==='open')$('openR').value=el.value;
+  if(el.id==='fingersR')$('fingers').value=el.value; if(el.id==='fingers')$('fingersR').value=el.value;
+  if(el.id==='explodeR')$('explode').value=el.value; if(el.id==='explode')$('explodeR').value=el.value;
+  rebuild();}));
+$('lidSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  lid=b.dataset.v;document.querySelectorAll('#lidSeg button').forEach(x=>x.classList.toggle('on',x===b));build();});
+const presets={vinho:{W:340,D:110,H:110,T:6,lid:'deslizante',divX:0,divY:0,engrave:'VINHO'},
+ organizadora:{W:400,D:300,H:180,T:6,lid:'none',divX:2,divY:1,engrave:'ORGANIZADOR'},
+ presente:{W:220,D:220,H:120,T:3,lid:'sobreposta',divX:0,divY:0,engrave:'PARA VOCÊ'},
+ ferramentas:{W:450,D:220,H:200,T:9,lid:'articulada',divX:1,divY:0,engrave:'FERRAMENTAS'},
+ joias:{W:180,D:130,H:80,T:3,lid:'articulada',divX:2,divY:1,engrave:'JOIAS'}};
+document.querySelectorAll('.preset').forEach(b=>b.onclick=()=>{const p=presets[b.dataset.p];
+  $('W').value=p.W;$('D').value=p.D;$('H').value=p.H;$('T').value=p.T;
+  $('divX').value=p.divX;$('divY').value=p.divY;$('engrave').value=p.engrave;lid=p.lid;
+  document.querySelectorAll('#lidSeg button').forEach(x=>x.classList.toggle('on',x.dataset.v===lid));build();});
+$('tab3d').onclick=()=>{$('tab3d').classList.add('on');$('tab2d').classList.remove('on');
+  view.style.display='block';$('layout').style.display='none';resize()};
+$('tab2d').onclick=()=>{$('tab2d').classList.add('on');$('tab3d').classList.remove('on');
+  view.style.display='none';$('layout').style.display='block'};
+const dl=(name,content,type)=>{const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([content],{type}));a.download=name;a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),4000)};
+$('dlSvg').onclick=()=>dl('caixa-mdf.svg',svgString(S()),'image/svg+xml');
+$('dlDxf').onclick=()=>dl('caixa-mdf.dxf',dxfString(S()),'application/dxf');
+$('dlPng').onclick=()=>{renderer.render(scene,camera);const a=document.createElement('a');
+  a.href=renderer.domElement.toDataURL('image/png');a.download='caixa-mdf-3d.png';a.click()};
+build();
+</script>
+</body>
+</html>
