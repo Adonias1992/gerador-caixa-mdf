@@ -35,6 +35,7 @@ input[type=range]{width:100%;accent-color:var(--acc)}
 .stat{background:#0c1422;border:1px solid var(--line);border-radius:14px;padding:12px}.stat b{font-size:19px;color:var(--acc);display:block}.stat span{font-size:11.5px;color:var(--mut)}
 table{width:100%;border-collapse:collapse;font-size:12.5px}td,th{padding:7px 6px;border-bottom:1px solid #22314b;text-align:left}th{color:var(--mut)}
 .note{font-size:12px;color:var(--mut);line-height:1.55}.exports{display:grid;grid-template-columns:1fr 1fr 1fr;gap:9px;margin-top:12px}
+#warn{display:none;background:#3a2410;border:1px solid #a86a1c;color:#ffd9a0;border-radius:12px;padding:10px 12px;font-size:12.5px;line-height:1.5;margin-top:12px}
 footer{text-align:center;color:var(--mut);font-size:12px;padding:8px 16px 26px}
 </style>
 <script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}</script>
@@ -50,7 +51,7 @@ footer{text-align:center;color:var(--mut);font-size:12px;padding:8px 16px 26px}
 <div><label>Altura</label><input type="number" id="H" value="150" min="40" max="900"></div>
 </div>
 <div class="row"><label>Espessura do MDF</label><select id="T"><option>2.5</option><option selected>3</option><option>4</option><option>6</option><option>9</option><option>12</option><option>15</option></select></div>
-<div class="row"><label>Kerf / compensação do laser<small>folga do corte, em mm</small></label><input type="number" id="kerf" value="0.15" step="0.05" min="0" max="1"></div>
+<div class="row"><label>Kerf / folga dos encaixes<small>folga total entre dente e cavidade, em mm</small></label><input type="number" id="kerf" value="0.15" step="0.05" min="0" max="1"></div>
 
 <h2>🎁 Tampa</h2>
 <div class="seg" id="lidSeg">
@@ -60,10 +61,10 @@ footer{text-align:center;color:var(--mut);font-size:12px;padding:8px 16px 26px}
 <input type="range" id="openR" min="0" max="115" value="35">
 
 <h2>🧩 Encaixes (finger joints)</h2>
-<div class="row"><label>Quantidade de encaixes<small>por aresta vertical</small></label><input type="number" id="fingers" value="5" min="2" max="24"></div>
+<div class="row"><label>Quantidade de encaixes<small>dentes da frente/traseira por aresta vertical; fundo e laterais proporcionais</small></label><input type="number" id="fingers" value="5" min="2" max="24"></div>
 <input type="range" id="fingersR" min="2" max="24" value="5">
-<div class="row"><label>Tamanho do dente (mm)<small>0 = automático pela altura</small></label><input type="number" id="fingerSize" value="0" min="0" max="80"></div>
-<div class="row"><label>Estilo dos cantos</label><select id="corner"><option value="reto">Reto</option><option value="arredondado">Arredondado</option><option value="chanfrado">Chanfrado</option></select></div>
+<div class="row"><label>Tamanho do dente (mm)<small>0 = automático pela quantidade</small></label><input type="number" id="fingerSize" value="0" min="0" max="80"></div>
+<div class="row"><label>Estilo dos cantos da tampa</label><select id="corner"><option value="reto">Reto</option><option value="arredondado">Arredondado</option><option value="chanfrado">Chanfrado</option></select></div>
 
 <h2>🗂️ Interior e detalhes</h2>
 <div class="grid2">
@@ -79,7 +80,7 @@ footer{text-align:center;color:var(--mut);font-size:12px;padding:8px 16px 26px}
 <h2>👁️ Visualização</h2>
 <div class="row"><label>Vista explodida</label><input type="number" id="explode" value="0" min="0" max="100"></div>
 <input type="range" id="explodeR" min="0" max="100" value="0">
-<div class="switch"><span>Mostrar encaixes em 3D</span><input type="checkbox" id="showJoints" checked></div>
+<div class="switch"><span>Destacar contornos / encaixes em 3D</span><input type="checkbox" id="showJoints" checked></div>
 
 <h2>⚡ Presets</h2>
 <div class="seg">
@@ -93,6 +94,7 @@ footer{text-align:center;color:var(--mut);font-size:12px;padding:8px 16px 26px}
 <div class="tabs"><button id="tab3d" class="on">🧊 Preview 3D</button><button id="tab2d">✂️ Plano de corte 2D</button></div>
 <div id="view"><div class="hud">🖱️ arrastar = girar · scroll = zoom · botão direito = mover</div></div>
 <div id="layout"></div>
+<div id="warn"></div>
 <div class="stats">
 <div class="stat"><b id="stArea">–</b><span>área de MDF</span></div>
 <div class="stat"><b id="stSheets">–</b><span>chapas 600×400 mm</span></div>
@@ -106,7 +108,7 @@ footer{text-align:center;color:var(--mut);font-size:12px;padding:8px 16px 26px}
 </div>
 </div>
 <div class="card" style="margin-top:16px"><h2>🧾 Lista de peças</h2><div id="parts"></div>
-<p class="note">Medidas em milímetros. Encaixes já consideram a espessura e o kerf informado. Na tampa articulada, a dobradiça é de pivô lateral (como na caixa de caneta): as laterais têm orelha arredondada com furo redondo, a tampa tem abas laterais com furo quadrado e o pino em MDF (2 camadas coladas por pino) atravessa os dois lados — tudo incluído no plano de corte.</p></div>
+<p class="note">Medidas em milímetros, dimensões externas da caixa (a tampa vai por cima da altura). Os encaixes são dentes reais que atravessam a espessura e ficam rentes à face externa: frente/traseira têm dentes nas arestas verticais e no fundo, as laterais têm as cavidades correspondentes e dentes no fundo, e o fundo tem as cavidades de todas as paredes — tudo complementar, com a folga do kerf. Na tampa articulada, a dobradiça é de pivô lateral (como na caixa de caneta da foto): orelha arredondada nas laterais com furo redondo, bochechas da tampa por dentro das orelhas com furo retangular, tampa entre as bochechas e pino em MDF em camadas coladas com tampinha externa. O plano de corte desenha <b>cada cópia</b> das peças repetidas.</p></div>
 </section>
 </main>
 <footer>Criado por Adonias Nascimento · ZeusBox 3D — confira sempre uma peça de teste antes da produção.</footer>
@@ -122,129 +124,353 @@ const S=()=>({W:+$('W').value,D:+$('D').value,H:+$('H').value,t:+$('T').value,ke
  handlesSide:$('handlesSide').checked,color:$('color').value,engrave:$('engrave').value.trim(),
  open:+$('open').value,explode:+$('explode').value/100,showJoints:$('showJoints').checked,lid});
 
-/* ---------- geometria 2D dos painéis ---------- */
-// perfil de uma aresta: 'tab' dentes pra fora, 'slot' dentes pra dentro, 'flat'
-function edgePts(x1,y1,x2,y2,nx,ny,type,n,d){
-  if(type==='flat'||n<1)return[[x2,y2]];
-  const pts=[],seg=2*n-1;
+/*GEOM-BEGIN*/
+/* ===== geometria 2D dos painéis (coords matemáticas: x p/ direita, y p/ cima, origem no canto inferior esquerdo) =====
+   Modelo de encaixe: cada painel ocupa sua faixa de espessura t dentro das dimensões externas.
+   O perfil é o retângulo nominal MENOS cavidades de profundidade t nas arestas; os dentes são
+   os trechos restantes, que atravessam a espessura do painel vizinho e ficam rentes à face externa.
+   Fases complementares garantem dente contra cavidade em todas as arestas e um único ocupante
+   em cada canto (frente/traseira: dentes nas verticais e no fundo; laterais: cavidades nas
+   verticais e dentes no fundo; fundo: cavidades em volta toda). */
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+function segCountFor(L,s){
+  const target=s.fingerSize>0?s.fingerSize:s.H/(2*s.fingers-1);
+  let n=Math.round(L/Math.max(4,target));
+  if(n%2===0)n+=1;
+  const maxSeg=Math.max(3,Math.floor(L/Math.max(s.t+1.2,5)));
+  const maxOdd=maxSeg%2?maxSeg:maxSeg-1;
+  return clamp(n,3,Math.max(3,maxOdd));
+}
+/* intervalos de CAVIDADE ao longo de uma aresta; phase 'tooth' = dentes nos trechos pares,
+   'notch' = cavidades nos trechos pares. Cavidade alargada de kerf/2 p/ cada lado (folga). */
+function notchIntervals(L,phase,seg,c){
+  const out=[],w=L/seg;
   for(let i=0;i<seg;i++){
-    const a=i/seg,b=(i+1)/seg,tab=i%2===0;
-    const off=type==='tab'?(tab?d:0):(tab?-d:0);
-    if(i===0)pts.push([x1+nx*off,y1+ny*off]);
-    pts.push([x1+(x2-x1)*b+nx*off,y1+(y2-y1)*b+ny*off]);
-    if(i<seg-1){const off2=type==='tab'?(!tab?d:0):(!tab?-d:0);
-      pts.push([x1+(x2-x1)*b+nx*off2,y1+(y2-y1)*b+ny*off2]);}
+    const isNotch=phase==='notch'?i%2===0:i%2===1;
+    if(isNotch)out.push([Math.max(0,i*w-c/2),Math.min(L,(i+1)*w+c/2)]);
   }
+  return out;
+}
+function toothIntervals(L,phase,seg,c){ /* trechos de dente já descontada a folga */
+  const out=[],w=L/seg;
+  for(let i=0;i<seg;i++){
+    const isTooth=phase==='notch'?i%2===1:i%2===0;
+    if(isTooth)out.push([i*w+c/2,(i+1)*w-c/2]);
+  }
+  return out;
+}
+/* polígono ortogonal = retângulo [0,w]x[0,h] menos retângulos de cavidade encostados nas bordas */
+function gridProfile(w,h,notches){
+  const xs=new Set([0,w]),ys=new Set([0,h]);
+  for(const r of notches){xs.add(clamp(r[0],0,w));xs.add(clamp(r[2],0,w));
+    ys.add(clamp(r[1],0,h));ys.add(clamp(r[3],0,h));}
+  const X=[...xs].sort((a,b)=>a-b),Y=[...ys].sort((a,b)=>a-b);
+  const inc=[];
+  for(let j=0;j<Y.length-1;j++){inc.push([]);
+    for(let i=0;i<X.length-1;i++){
+      const mx=(X[i]+X[i+1])/2,my=(Y[j]+Y[j+1])/2;
+      inc[j].push(!notches.some(r=>mx>r[0]&&mx<r[2]&&my>r[1]&&my<r[3]));
+    }}
+  const edges=[],byStart=new Map();
+  const key=(x,y)=>x.toFixed(3)+','+y.toFixed(3);
+  const addE=(x1,y1,x2,y2)=>{const e={x1,y1,x2,y2,used:false,dx:Math.sign(x2-x1),dy:Math.sign(y2-y1)};
+    edges.push(e);const k=key(x1,y1);
+    if(!byStart.has(k))byStart.set(k,[]);byStart.get(k).push(e);};
+  for(let j=0;j<Y.length-1;j++)for(let i=0;i<X.length-1;i++){
+    if(!inc[j][i])continue;
+    if(j===0||!inc[j-1][i])addE(X[i],Y[j],X[i+1],Y[j]);          // baixo
+    if(i===X.length-2||!inc[j][i+1])addE(X[i+1],Y[j],X[i+1],Y[j+1]); // direita
+    if(j===Y.length-2||!inc[j+1][i])addE(X[i+1],Y[j+1],X[i],Y[j+1]); // cima
+    if(i===0||!inc[j][i-1])addE(X[i],Y[j+1],X[i],Y[j]);          // esquerda
+  }
+  const loops=[];
+  for(const e0 of edges){
+    if(e0.used)continue;
+    const loop=[];let e=e0;
+    while(e&&!e.used){
+      e.used=true;loop.push([e.x1,e.y1]);
+      const cands=(byStart.get(key(e.x2,e.y2))||[]).filter(q=>!q.used);
+      if(!cands.length)break;
+      // prefere virar à direita, depois reto, depois esquerda (interior sempre à esquerda)
+      const pref=[[e.dy,-e.dx],[e.dx,e.dy],[-e.dy,e.dx],[-e.dx,-e.dy]];
+      e=null;
+      for(const p of pref){e=cands.find(q=>q.dx===p[0]&&q.dy===p[1]);if(e)break;}
+    }
+    if(loop.length>2)loops.push(loop);
+  }
+  loops.sort((a,b)=>Math.abs(polyArea(b))-Math.abs(polyArea(a)));
+  let pts=loops[0]||[[0,0],[w,0],[w,h],[0,h]];
+  // remove pontos colineares
+  pts=pts.filter((p,i,a)=>{const q=a[(i+a.length-1)%a.length],r=a[(i+1)%a.length];
+    return Math.abs((p[0]-q[0])*(r[1]-p[1])-(p[1]-q[1])*(r[0]-p[0]))>1e-9;});
+  if(polyArea(pts)<0)pts.reverse();
   return pts;
 }
-function outline(w,h,e,n,d){
-  let p=[[0,0]];
-  p=p.concat(edgePts(0,0,w,0,0,-1,e.top,n,d));
-  p=p.concat(edgePts(w,0,w,h,1,0,e.right,n,d));
-  p=p.concat(edgePts(w,h,0,h,0,1,e.bottom,n,d));
-  p=p.concat(edgePts(0,h,0,0,-1,0,e.left,n,d));
-  return p;
+function polyArea(pts){let a=0;for(let i=0;i<pts.length;i++){const p=pts[i],q=pts[(i+1)%pts.length];
+  a+=p[0]*q[1]-q[0]*p[1];}return a/2;}
+/* perfil retangular com encaixes nas arestas: edges {left,right,bottom,top} = 'tooth'|'notch'|'flat' */
+function rectProfile(w,h,edges,s,extraNotches=[]){
+  const t=s.t,c=s.kerf,notches=[...extraNotches];
+  if(edges.left&&edges.left!=='flat')
+    for(const iv of notchIntervals(h,edges.left,segCountFor(h,s),c))notches.push([0,iv[0],t,iv[1]]);
+  if(edges.right&&edges.right!=='flat')
+    for(const iv of notchIntervals(h,edges.right,segCountFor(h,s),c))notches.push([w-t,iv[0],w,iv[1]]);
+  if(edges.bottom&&edges.bottom!=='flat')
+    for(const iv of notchIntervals(w,edges.bottom,segCountFor(w,s),c))notches.push([iv[0],0,iv[1],t]);
+  if(edges.top&&edges.top!=='flat')
+    for(const iv of notchIntervals(w,edges.top,segCountFor(w,s),c))notches.push([iv[0],h-t,iv[1],h]);
+  return gridProfile(w,h,notches);
 }
-/* dobradiça de pivô lateral: orelha arredondada nas laterais + aba na tampa + pino quadrado em MDF */
+function flatProfile(w,h){return[[0,0],[w,0],[w,h],[0,h]];}
+/* retângulo com cantos frontais (y=h) retos/arredondados/chanfrados — tampa */
+function lidProfile(w,d,s){
+  if(s.corner==='reto'||w<40||d<40)return flatProfile(w,d);
+  const r=Math.min(18,w/4,d/4),pts=[[0,0],[w,0],[w,d-r]];
+  if(s.corner==='chanfrado'){pts.push([w-r,d],[r,d],[0,d-r]);}
+  else{for(let i=1;i<=6;i++){const a=i/6*Math.PI/2;pts.push([w-r+r*Math.cos(a),d-r+r*Math.sin(a)]);}
+    pts.push([r,d]);
+    for(let i=1;i<=6;i++){const a=Math.PI/2+i/6*Math.PI/2;pts.push([r+r*Math.cos(a),d-r+r*Math.sin(a)]);}}
+  return pts;
+}
+/* dobradiça de pivô lateral (foto da caixa de caneta):
+   orelha na lateral com furo redondo, bochecha da tampa por dentro da orelha com furo
+   retangular, tampa entre as bochechas, pino em camadas de MDF + tampinha externa. */
 function hinge(s){
-  const pin=Math.min(10,Math.max(4,s.t*1.5));
-  const earR=Math.max(9,Math.min(20,s.D*0.09),pin*0.78+4);
-  const earAbove=earR+s.t/2, pivotZ=-s.D/2+s.t+earR, lidBack=pivotZ-earR*0.18;
-  return{pin,earR,earAbove,pivotZ,lidBack,lidDepth:s.D/2-lidBack,holeR:pin*0.72+s.kerf,tabR:earR-1.5};
+  const t=s.t,c=s.kerf;
+  let pinW=clamp(1.7*t,5,11);
+  let layers=clamp(Math.round(pinW/t),1,3);
+  let pinThick=layers*t;
+  if(pinThick>14){layers=1;pinThick=t;}
+  const holeR=0.5*Math.hypot(pinW,pinThick)+c/2+0.25;
+  let tabR=Math.max(10,holeR+4,t+6);
+  const tabRmax=(s.D-3*t-18)/2;               // orelha + filete precisam caber na profundidade
+  const fits=tabRmax>=8;
+  if(fits)tabR=Math.min(tabR,tabRmax);
+  const earR=tabR+t+1;                          // dorso da orelha rente à face traseira externa
+  const pivotX=t+tabR+1;                        // pivô medido da face traseira externa (coords da lateral)
+  const pivotZ=-s.D/2+pivotX;
+  const lidBack=-s.D/2+t+1;                     // borda traseira da tampa: 1mm livre da parede traseira
+  const tailX=Math.max(tabR+6,Math.min(tabR+16,s.D-2*t-tabR-3));
+  return{pinW,pinThick,layers,holeR,tabR,earR,pivotX,pivotZ,pivotY:s.H+t/2,
+    earAbove:earR+t/2,lidBack,lidDepth:s.D/2-lidBack,lidW:Math.max(10,s.W-4*t-2*c),
+    tailX,tailH:10,filletX:pivotX+earR+8,fits};
 }
-/* lateral com orelha: coords x=trás->frente, y p/ baixo a partir do topo da orelha */
-function sideOutline(s){
-  const w=s.D-2*s.t,H=s.H,d=s.t+s.kerf,n=s.fingers,hg=hinge(s),top=hg.earAbove;
-  let p=[[w,top]];
-  p=p.concat(edgePts(w,top,w,top+H,1,0,'slot',n,d));
-  p=p.concat(edgePts(w,top+H,0,top+H,0,1,'tab',n,d));
-  p=p.concat(edgePts(0,top+H,0,top,-1,0,'slot',n,d));
-  p.push([0,hg.earR]);
-  for(let i=1;i<=14;i++){const a=Math.PI-i/14*Math.PI;
-    p.push([hg.earR+hg.earR*Math.cos(a),hg.earR-hg.earR*Math.sin(a)]);}
-  for(let i=1;i<=6;i++){const u=i/6; // filete côncavo da orelha até a borda superior
-    p.push([2*hg.earR+10*u,hg.earR+(top-hg.earR)*u*u]);}
-  return p;
+/* lateral (x: trás->frente, y: baixo->cima); com orelha do pivô se articulada */
+function sideProfile(s){
+  const body=rectProfile(s.D,s.H,{left:'notch',right:'notch',bottom:'tooth',top:'flat'},s);
+  if(s.lid!=='articulada')return{pts:body,h:s.H,holes:[]};
+  const hg=hinge(s),H=s.H;
+  if(hg.filletX>=s.D-s.t)return{pts:body,h:s.H,holes:[]}; // sem espaço p/ orelha: aviso na tela
+  const ear=[];
+  // filete côncavo da borda superior até o arco da orelha
+  const a0=-25*Math.PI/180;
+  const arcStart=[hg.pivotX+hg.earR*Math.cos(a0),hg.pivotY+hg.earR*Math.sin(a0)];
+  const p0=[hg.filletX,H],ctrl=[hg.pivotX+hg.earR+1,H+1];
+  for(let i=1;i<=6;i++){const u=i/6;
+    ear.push([(1-u)*(1-u)*p0[0]+2*(1-u)*u*ctrl[0]+u*u*arcStart[0],
+              (1-u)*(1-u)*p0[1]+2*(1-u)*u*ctrl[1]+u*u*arcStart[1]]);}
+  for(let a=-18;a<=180;a+=6){const r=a*Math.PI/180;
+    ear.push([hg.pivotX+hg.earR*Math.cos(r),hg.pivotY+hg.earR*Math.sin(r)]);}
+  ear.push([0,H],[s.t,H]);
+  // emenda na aresta superior do corpo (percorrida da frente p/ trás)
+  const pts=[];let spliced=false;
+  for(let i=0;i<body.length;i++){
+    const p=body[i],q=body[(i+1)%body.length];
+    pts.push(p);
+    if(!spliced&&Math.abs(p[1]-H)<1e-6&&Math.abs(q[1]-H)<1e-6&&p[0]>hg.filletX&&q[0]<=hg.filletX){
+      pts.push([hg.filletX,H],...ear);spliced=true;
+    }
+  }
+  return{pts,h:H+hg.earAbove,holes:[{type:'circle',cx:hg.pivotX,cy:hg.pivotY,r:hg.holeR}]};
 }
-/* aba lateral da tampa: furo quadrado no pivô, parte arredondada embaixo, cauda sob a tampa */
-function tabOutline(s){
-  const hg=hinge(s),Rt=hg.tabR,tail=16,w=2*Rt+tail;
-  let p=[[Rt*0.45,0],[w,0],[w,s.t+6]];
-  for(let i=0;i<=16;i++){const a=(-35-i/16*145)*Math.PI/180;
-    p.push([Rt+Rt*Math.cos(a),s.t/2-Rt*Math.sin(a)]);}
-  return p;
+/* bochecha da tampa: coords locais u=trás->frente, v=baixo->cima, origem no pivô.
+   Topo rente ao topo da tampa; arco de raio tabR em volta do pivô; cauda p/ frente. */
+function tabProfile(s){
+  const hg=hinge(s),t=s.t,R=hg.tabR;
+  const topBackX=-Math.sqrt(Math.max(1,R*R-(t/2)*(t/2)));
+  const local=[[topBackX,t/2],[hg.tailX,t/2],[hg.tailX,-t/2-hg.tailH]];
+  for(let a=-50;a>=-180;a-=6.5){const r=a*Math.PI/180;local.push([R*Math.cos(r),R*Math.sin(r)]);}
+  const yOff=t/2+hg.tailH; // ponto mais baixo da cauda
+  const pts=local.map(p=>[p[0]+R,p[1]+yOff]);
+  return{local,pts,w:hg.tailX+R,h:R+t+hg.tailH,
+    hole:{type:'rect',cx:R,cy:yOff,w:hg.pinW+s.kerf,h:hg.pinThick+s.kerf}};
+}
+function handleHole(w,h,s){
+  const rx=Math.min(55,w*0.2,w/2-s.t-8),ry=Math.min(13,h*0.16);
+  if(rx<14||ry<5)return null;
+  return{type:'ellipse',cx:w/2,cy:clamp(h-42,h*0.55,h-ry-6),rx,ry};
+}
+function dividerData(s){
+  const hg=s.lid==='articulada'?hinge(s):null;
+  let top=s.H;
+  if(s.lid==='encaixe')top=s.H-s.t;
+  if(s.lid==='deslizante')top=s.H-13;
+  if(hg)top=Math.min(s.H-s.t,s.H+s.t/2-hg.tabR-1);
+  const xs=[],zs=[];
+  for(let i=1;i<=s.divX;i++)xs.push(-s.W/2+s.W*i/(s.divX+1));
+  for(let i=1;i<=s.divY;i++)zs.push(-s.D/2+s.D*i/(s.divY+1));
+  top=Math.max(s.t+10,top);
+  return{top,xs,zs,mid:(s.t+top)/2};
+}
+function dividerProfile(len,s,crossAt,crossFromTop){
+  const dd=dividerData(s),notches=[];
+  if(crossAt)for(const at of crossAt){
+    const half=(s.t+s.kerf)/2;
+    notches.push(crossFromTop?[at-half,dd.mid,at+half,dd.top]:[at-half,0,at+half,dd.mid]);
+  }
+  return rectProfile(len,dd.top,{left:'flat',right:'flat',bottom:'notch',top:'flat'},s,notches);
+}
+/* rasgos no fundo p/ os dentes inferiores das divisórias */
+function bottomSlots(s){
+  const holes=[],c=s.kerf,t=s.t,dd=dividerData(s);
+  const split=(iv,cuts)=>{
+    let parts=[iv];
+    for(const cut of cuts){
+      const next=[];
+      for(const p of parts){
+        if(cut[1]<=p[0]||cut[0]>=p[1]){next.push(p);continue;}
+        if(cut[0]>p[0])next.push([p[0],cut[0]]);
+        if(cut[1]<p[1])next.push([cut[1],p[1]]);
+      }
+      parts=next;
+    }
+    return parts.filter(p=>p[1]-p[0]>0.3);
+  };
+  for(const x of dd.xs){
+    // dente inferior da divisória vertical atravessa o cruzamento (meia-madeira dela é em cima)
+    for(const iv of toothIntervals(s.D-2*t,'notch',segCountFor(s.D-2*t,s),c)){
+      const p=[iv[0]-s.D/2+t,iv[1]-s.D/2+t];
+      holes.push({type:'rect',cx:x+s.W/2,cy:(p[0]+p[1])/2+s.D/2,w:t+c,h:p[1]-p[0]});
+    }
+  }
+  for(const z of dd.zs){
+    const cuts=dd.xs.map(x=>[x-(t+c)/2,x+(t+c)/2]);
+    for(const iv of toothIntervals(s.W-2*t,'notch',segCountFor(s.W-2*t,s),c))
+      for(const p of split([iv[0]-s.W/2+t,iv[1]-s.W/2+t],cuts))
+        holes.push({type:'rect',cx:(p[0]+p[1])/2+s.W/2,cy:z+s.D/2,w:p[1]-p[0],h:t+c});
+  }
+  return holes;
+}
+function bodyProfiles(s){
+  const front=rectProfile(s.W,s.H,{left:'tooth',right:'tooth',bottom:'tooth',top:'flat'},s);
+  const side=sideProfile(s);
+  const bottom=rectProfile(s.W,s.D,{left:'notch',right:'notch',bottom:'notch',top:'notch'},s);
+  return{front,side,bottom,bottomHoles:bottomSlots(s)};
 }
 function panels(s){
-  const {W,D,H,t}=s,d=t+s.kerf,n=s.fingers,list=[];
-  const add=(name,w,h,e,extra={})=>list.push({name,w,h,pts:outline(w,h,e,n,d),...extra});
-  const F={top:'flat',bottom:'tab',left:'tab',right:'tab'};
-  const Sd={top:'flat',bottom:'tab',left:'slot',right:'slot'};
-  add('Frente',W,H,F,{handle:s.handles,text:s.engrave});
-  add('Traseira',W,H,F,{handle:s.handles});
-  if(s.lid==='articulada'){
-    const hg=hinge(s);
-    for(const nm of['Lateral esquerda (orelha do pivô)','Lateral direita (orelha do pivô)'])
-      list.push({name:nm,w:D-2*t,h:H+hg.earAbove,pts:sideOutline(s),handle:s.handlesSide,
-        handleY:hg.earAbove+42,holes:[{type:'circle',cx:hg.earR,cy:hg.earR,r:hg.holeR}]});
-  }else{
-    add('Lateral esquerda',D-2*t,H,Sd,{handle:s.handlesSide});
-    add('Lateral direita',D-2*t,H,Sd,{handle:s.handlesSide});
+  const{W,D,H,t}=s,c=s.kerf,list=[],bp=bodyProfiles(s),hg=s.lid==='articulada'?hinge(s):null;
+  const add=(name,w,h,pts,extra={})=>list.push({name,w,h,pts,holes:[],qty:1,...extra});
+  const fh=s.handles?handleHole(W,H,s):null,sh=s.handlesSide?handleHole(D,H,s):null;
+  const textF=s.engrave?{str:s.engrave,cx:W/2,cy:H*0.42,size:clamp(W/9,14,42)}:null;
+  add('Frente',W,H,bp.front,{holes:fh?[fh]:[],text:textF});
+  add('Traseira',W,H,bp.front,{holes:fh?[fh]:[]});
+  add('Lateral esquerda',D,bp.side.h,bp.side.pts,{holes:[...bp.side.holes,...(sh?[sh]:[])]});
+  add('Lateral direita',D,bp.side.h,bp.side.pts,{holes:[...bp.side.holes,...(sh?[sh]:[])]});
+  add('Fundo',W,D,bp.bottom,{holes:bp.bottomHoles});
+  const lidText=(w,d)=>s.engrave?{str:s.engrave,cx:w/2,cy:d/2,size:clamp(w/9,14,42)}:null;
+  if(s.lid==='encaixe'){
+    add('Tampa',W,D,lidProfile(W,D,s),{text:lidText(W,D)});
+    add('Encaixe interno da tampa',W-2*t-c,D-2*t-c,flatProfile(W-2*t-c,D-2*t-c));
   }
-  add('Fundo',W,D,{top:'slot',bottom:'slot',left:'slot',right:'slot'});
-  if(s.lid==='encaixe'){add('Tampa',W,D,{top:'flat',bottom:'flat',left:'flat',right:'flat'},{text:s.engrave,flat:true});
-    add('Encaixe interno da tampa',W-2*t-1,D-2*t-1,{top:'flat',bottom:'flat',left:'flat',right:'flat'},{flat:true});}
-  if(s.lid==='sobreposta'){add('Tampa sobreposta',W+2*t,D+2*t,{top:'flat',bottom:'flat',left:'flat',right:'flat'},{text:s.engrave,flat:true});
-    add('Aba da tampa ×2',W,24,{top:'flat',bottom:'flat',left:'flat',right:'flat'},{flat:true,qty:2});
-    add('Aba lateral da tampa ×2',D,24,{top:'flat',bottom:'flat',left:'flat',right:'flat'},{flat:true,qty:2});}
-  if(s.lid==='deslizante'){add('Tampa deslizante',W-2*t,D,{top:'flat',bottom:'flat',left:'flat',right:'flat'},{text:s.engrave,flat:true});
-    add('Trilho/guia ×2',D,14,{top:'flat',bottom:'flat',left:'flat',right:'flat'},{flat:true,qty:2});}
-  if(s.lid==='articulada'){
-    const hg=hinge(s);
-    add('Tampa articulada (pivô lateral)',W-2*t,hg.lidDepth,{top:'flat',bottom:'flat',left:'flat',right:'flat'},{text:s.engrave,flat:true});
-    list.push({name:'Aba lateral da tampa (furo quadrado) ×2',w:2*hg.tabR+16,h:hg.tabR+t/2,
-      pts:tabOutline(s),qty:2,holes:[{type:'square',cx:hg.tabR,cy:t/2,size:hg.pin+s.kerf}]});
-    add('Pino MDF da dobradiça ×4 (2 camadas por pino)',2*t+6,hg.pin,{top:'flat',bottom:'flat',left:'flat',right:'flat'},{flat:true,qty:4});
+  if(s.lid==='sobreposta'){
+    add('Tampa sobreposta',W+2*t+c,D+2*t+c,lidProfile(W+2*t+c,D+2*t+c,s),{text:lidText(W+2*t+c,D+2*t+c)});
+    add('Aba da tampa (frente/trás)',W+2*t+c,24,flatProfile(W+2*t+c,24),{qty:2});
+    add('Aba lateral da tampa',D+c,24,flatProfile(D+c,24),{qty:2});
   }
-  for(let i=0;i<s.divX;i++)add('Divisória vertical '+(i+1),D-2*t,H-t,{top:'flat',bottom:'tab',left:'flat',right:'flat'});
-  for(let i=0;i<s.divY;i++)add('Divisória horizontal '+(i+1),W-2*t,H-t,{top:'flat',bottom:'tab',left:'flat',right:'flat'});
-  if(s.feet)add('Pezinho ×4',34,34,{top:'flat',bottom:'flat',left:'flat',right:'flat'},{flat:true,qty:4});
+  if(s.lid==='deslizante'){
+    add('Tampa deslizante',W,D,lidProfile(W,D,s),{text:lidText(W,D)});
+    add('Guia da tampa deslizante',D-2*t-c,12,flatProfile(D-2*t-c,12),{qty:2});
+  }
+  if(hg){
+    const tab=tabProfile(s);
+    add('Tampa articulada (entre as bochechas)',hg.lidW,hg.lidDepth,lidProfile(hg.lidW,hg.lidDepth,s),
+      {text:lidText(hg.lidW,hg.lidDepth)});
+    add('Bochecha da tampa (furo do pino)',tab.w,tab.h,tab.pts,{qty:2,holes:[tab.hole]});
+    add('Travessa sob a tampa',hg.lidW,18,flatProfile(hg.lidW,18));
+    add('Camada do pino da dobradiça',2*t+c+3,hg.pinW,flatProfile(2*t+c+3,hg.pinW),{qty:2*hg.layers});
+    add('Tampinha externa do pino',hg.pinW+7,hg.pinThick+7,flatProfile(hg.pinW+7,hg.pinThick+7),{qty:2});
+  }
+  const dd=dividerData(s);
+  dd.xs.forEach((x,i)=>{
+    const cross=dd.zs.map(z=>z+D/2-t);
+    add('Divisória vertical '+(i+1),D-2*t,dd.top,dividerProfile(D-2*t,s,cross,true));
+  });
+  dd.zs.forEach((z,i)=>{
+    const cross=dd.xs.map(x=>x+W/2-t);
+    add('Divisória horizontal '+(i+1),W-2*t,dd.top,dividerProfile(W-2*t,s,cross,false));
+  });
+  if(s.feet){
+    const fs=Math.min(34,W/3,D/3),layers=Math.ceil(16/t);
+    add('Camada do pezinho (colar '+layers+' por pé)',fs,fs,flatProfile(fs,fs),{qty:4*layers});
+  }
   return list;
 }
-function layoutPanels(s){
-  const ps=panels(s),gap=18,maxW=Math.max(700,s.W+80);let x=gap,y=gap,rowH=0;
-  for(const p of ps){const w=p.w+2*s.t,h=p.h+2*s.t;
-    if(x+w>maxW&&x>gap){x=gap;y+=rowH+gap+22;rowH=0}
-    p.x=x+s.t;p.y=y+s.t;rowH=Math.max(rowH,h);x+=w+gap;}
-  return{ps,width:maxW,height:y+rowH+gap+22};
+function warnings(s){
+  const out=[];
+  if(s.lid==='articulada'){
+    const hg=hinge(s);
+    if(!hg.fits)out.push('⚠️ Caixa pequena/espessa demais para a dobradiça de pivô lateral: a orelha não cabe na profundidade. Aumente a profundidade ou reduza a espessura.');
+    if(hg.lidW<40)out.push('⚠️ Largura pequena para tampa articulada entre bochechas.');
+  }
+  const segH=s.H/segCountFor(s.H,s);
+  if(s.fingerSize>0&&Math.abs(segH-s.fingerSize)>s.fingerSize*0.45)
+    out.push('⚠️ Tamanho de dente ajustado para '+segH.toFixed(1)+' mm na vertical (limite pelo tamanho da caixa/espessura).');
+  if((s.divX||s.divY)&&dividerData(s).top<s.t+25)
+    out.push('⚠️ Divisórias muito baixas para esta altura/tampa.');
+  if(s.W<4*s.t+30||s.D<4*s.t+30)out.push('⚠️ Dimensões apertadas para esta espessura: confira os encaixes numa peça de teste.');
+  return out;
 }
-function pathD(pts,ox=0,oy=0){return 'M'+pts.map(p=>`${(p[0]+ox).toFixed(2)},${(p[1]+oy).toFixed(2)}`).join(' L')+' Z'}
+function layoutPanels(s){
+  const expanded=[];
+  for(const p of panels(s))for(let q=0;q<(p.qty||1);q++)
+    expanded.push({...p,label:p.name+((p.qty||1)>1?' '+(q+1)+'/'+p.qty:'')});
+  const gap=18,maxW=Math.max(760,...expanded.map(p=>p.w+2*gap));
+  let x=gap,y=gap,rowH=0;
+  for(const p of expanded){
+    if(x+p.w>maxW&&x>gap){x=gap;y+=rowH+gap+20;rowH=0;}
+    p.x=x;p.y=y;rowH=Math.max(rowH,p.h);x+=p.w+gap;
+  }
+  return{ps:expanded,width:maxW,height:y+rowH+gap+20};
+}
 function svgString(s){
   const{ps,width,height}=layoutPanels(s);let out='';
+  const pt=(p,q)=>`${(p.x+q[0]).toFixed(2)},${(p.y+p.h-q[1]).toFixed(2)}`;
   for(const p of ps){
-    out+=`<path d="${pathD(p.pts,p.x,p.y)}" fill="none" stroke="#111" stroke-width="0.6"/>`;
-    if(p.handle){const cx=p.x+p.w/2,cy=p.y+(p.handleY||Math.min(42,p.h*0.25));
-      out+=`<ellipse cx="${cx}" cy="${cy}" rx="${Math.min(55,p.w*0.22)}" ry="13" fill="none" stroke="#d00" stroke-width="0.6"/>`;}
-    if(p.holes)for(const ho of p.holes){
-      if(ho.type==='circle')out+=`<circle cx="${(p.x+ho.cx).toFixed(1)}" cy="${(p.y+ho.cy).toFixed(1)}" r="${ho.r.toFixed(2)}" fill="none" stroke="#00a" stroke-width="0.6"/>`;
-      else{const a=ho.size/2;out+=`<rect x="${(p.x+ho.cx-a).toFixed(1)}" y="${(p.y+ho.cy-a).toFixed(1)}" width="${ho.size.toFixed(2)}" height="${ho.size.toFixed(2)}" fill="none" stroke="#00a" stroke-width="0.6"/>`;}}
-    if(p.text)out+=`<text x="${p.x+p.w/2}" y="${p.y+p.h/2}" font-size="${Math.max(14,Math.min(42,p.w/9))}" text-anchor="middle" font-family="Arial" font-weight="bold" fill="#06c">${p.text.replace(/[<>&]/g,'')}</text>`;
-    out+=`<text x="${p.x}" y="${p.y+p.h+s.t+14}" font-size="12" font-family="Arial" fill="#555">${p.name} — ${Math.round(p.w)}×${Math.round(p.h)} mm</text>`;
+    out+=`<path d="M${p.pts.map(q=>pt(p,q)).join(' L')} Z" fill="none" stroke="#111" stroke-width="0.6"/>`;
+    for(const ho of p.holes||[]){
+      if(ho.type==='circle')out+=`<circle cx="${(p.x+ho.cx).toFixed(2)}" cy="${(p.y+p.h-ho.cy).toFixed(2)}" r="${ho.r.toFixed(2)}" fill="none" stroke="#00a" stroke-width="0.6"/>`;
+      else if(ho.type==='ellipse')out+=`<ellipse cx="${(p.x+ho.cx).toFixed(2)}" cy="${(p.y+p.h-ho.cy).toFixed(2)}" rx="${ho.rx.toFixed(2)}" ry="${ho.ry.toFixed(2)}" fill="none" stroke="#d00" stroke-width="0.6"/>`;
+      else out+=`<rect x="${(p.x+ho.cx-ho.w/2).toFixed(2)}" y="${(p.y+p.h-ho.cy-ho.h/2).toFixed(2)}" width="${ho.w.toFixed(2)}" height="${ho.h.toFixed(2)}" fill="none" stroke="#00a" stroke-width="0.6"/>`;
+    }
+    if(p.text)out+=`<text x="${p.x+p.text.cx}" y="${p.y+p.h-p.text.cy}" font-size="${p.text.size}" text-anchor="middle" dominant-baseline="middle" font-family="Arial" font-weight="bold" fill="#06c">${p.text.str.replace(/[<>&]/g,'')}</text>`;
+    out+=`<text x="${p.x}" y="${p.y+p.h+15}" font-size="12" font-family="Arial" fill="#555">${p.label} — ${Math.round(p.w)}×${Math.round(p.h)} mm</text>`;
   }
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}mm" height="${height}mm" viewBox="0 0 ${width} ${height}"><rect width="100%" height="100%" fill="#f7f3ea"/>${out}</svg>`;
 }
 function dxfString(s){
   const{ps}=layoutPanels(s);let o='0\nSECTION\n2\nENTITIES\n';
-  const poly=(pts,ox,oy,layer)=>{o+=`0\nLWPOLYLINE\n8\n${layer}\n90\n${pts.length}\n70\n1\n`;
-    for(const p of pts)o+=`10\n${(p[0]+ox).toFixed(3)}\n20\n${-(p[1]+oy).toFixed(3)}\n`;};
-  for(const p of ps){poly(p.pts,p.x,p.y,'CORTE');
-    if(p.handle){const cx=p.x+p.w/2,cy=p.y+(p.handleY||Math.min(42,p.h*0.25)),rx=Math.min(55,p.w*0.22),pts=[];
-      for(let i=0;i<36;i++){const a=i/36*Math.PI*2;pts.push([cx+Math.cos(a)*rx,cy+Math.sin(a)*13])}
-      poly(pts,0,0,'ALCA');}
-    if(p.holes)for(const ho of p.holes){
-      if(ho.type==='circle')o+=`0\nCIRCLE\n8\nDOBRADICA\n10\n${(p.x+ho.cx).toFixed(3)}\n20\n${(-(p.y+ho.cy)).toFixed(3)}\n40\n${ho.r.toFixed(3)}\n`;
-      else{const a=ho.size/2;poly([[p.x+ho.cx-a,p.y+ho.cy-a],[p.x+ho.cx+a,p.y+ho.cy-a],[p.x+ho.cx+a,p.y+ho.cy+a],[p.x+ho.cx-a,p.y+ho.cy+a]],0,0,'DOBRADICA');}}}
+  const poly=(pts,layer)=>{o+=`0\nLWPOLYLINE\n8\n${layer}\n90\n${pts.length}\n70\n1\n`;
+    for(const q of pts)o+=`10\n${q[0].toFixed(3)}\n20\n${q[1].toFixed(3)}\n`;};
+  for(const p of ps){
+    const Y=q=>-(p.y+p.h)+q[1];
+    poly(p.pts.map(q=>[p.x+q[0],Y(q)]),'CORTE');
+    for(const ho of p.holes||[]){
+      if(ho.type==='circle')
+        o+=`0\nCIRCLE\n8\nDOBRADICA\n10\n${(p.x+ho.cx).toFixed(3)}\n20\n${(-(p.y+p.h)+ho.cy).toFixed(3)}\n40\n${ho.r.toFixed(3)}\n`;
+      else if(ho.type==='ellipse'){
+        const pts=[];for(let i=0;i<40;i++){const a=i/40*Math.PI*2;
+          pts.push([p.x+ho.cx+Math.cos(a)*ho.rx,-(p.y+p.h)+ho.cy+Math.sin(a)*ho.ry]);}
+        poly(pts,'ALCA');
+      }else{
+        const x0=p.x+ho.cx-ho.w/2,x1=p.x+ho.cx+ho.w/2,y0=-(p.y+p.h)+ho.cy-ho.h/2,y1=-(p.y+p.h)+ho.cy+ho.h/2;
+        poly([[x0,y0],[x1,y0],[x1,y1],[x0,y1]],'CORTE');
+      }
+    }
+    if(p.text)o+=`0\nTEXT\n8\nGRAVACAO\n10\n${(p.x+p.text.cx).toFixed(3)}\n20\n${(-(p.y+p.h)+p.text.cy).toFixed(3)}\n40\n${p.text.size.toFixed(1)}\n1\n${p.text.str.replace(/[<>&]/g,'')}\n72\n1\n11\n${(p.x+p.text.cx).toFixed(3)}\n21\n${(-(p.y+p.h)+p.text.cy).toFixed(3)}\n`;
+  }
   return o+'0\nENDSEC\n0\nEOF\n';
 }
+/*GEOM-END*/
 
 /* ---------- 3D ---------- */
 const view=$('view');
@@ -269,7 +495,8 @@ function woodTex(base){
   for(let i=0;i<150;i++){g.strokeStyle=`rgba(${60+Math.random()*60|0},${35+Math.random()*40|0},15,${.05+Math.random()*.13})`;
     g.lineWidth=.6+Math.random()*2.2;g.beginPath();const y=Math.random()*512;
     g.moveTo(0,y);for(let x=0;x<=512;x+=32)g.lineTo(x,y+Math.sin(x/70+i)*3+(Math.random()-.5)*2);g.stroke();}
-  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;return t;
+  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;
+  t.repeat.set(1/220,1/220);t.colorSpace=THREE.SRGBColorSpace;return t;
 }
 function textPlane(text,w,h){
   const c=document.createElement('canvas');c.width=1024;c.height=256;const g=c.getContext('2d');
@@ -280,156 +507,193 @@ function textPlane(text,w,h){
 }
 let boxGroup=null;
 function build(){
-  const s=S();
+  const s=S(),{W,D,H,t}=s,c=s.kerf;
   if(boxGroup){scene.remove(boxGroup);boxGroup.traverse(o=>{o.geometry?.dispose?.()})}
   boxGroup=new THREE.Group();scene.add(boxGroup);
   const tex=woodTex(s.color);
-  const mat=new THREE.MeshStandardMaterial({map:tex,roughness:.72,metalness:.02});
-  const edge=new THREE.MeshStandardMaterial({color:new THREE.Color(s.color).multiplyScalar(.62),roughness:.9});
-  const dark=new THREE.MeshStandardMaterial({color:0x1a120a,roughness:1});
+  const mat=new THREE.MeshStandardMaterial({map:tex,roughness:.72,metalness:.02,side:THREE.DoubleSide});
+  const edge=new THREE.MeshStandardMaterial({color:new THREE.Color(s.color).multiplyScalar(.55),roughness:.95,side:THREE.DoubleSide});
   const parts=[];
-  const add=(mesh,dir=[0,0,0])=>{mesh.castShadow=true;mesh.receiveShadow=true;
-    mesh.userData.base=mesh.position.clone();mesh.userData.dir=new THREE.Vector3(...dir);
-    boxGroup.add(mesh);parts.push(mesh);return mesh};
-  const panel=(w,h,d,x,y,z,dir)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
-    m.position.set(x,y,z);return add(m,dir)};
-  const{W,D,H,t}=s,footH=s.feet?16:0,y0=footH;
-  panel(W,H,t,0,y0+H/2,D/2-t/2,[0,0,1]);                 // frente
-  panel(W,H,t,0,y0+H/2,-D/2+t/2,[0,0,-1]);               // traseira
-  if(s.lid==='articulada'){
-    // laterais com orelha arredondada e furo redondo do pivô
-    const hg=hinge(s),topY0=y0+H;
-    for(const sx of[-1,1]){
-      const sh=new THREE.Shape();
-      sideOutline(s).forEach((pt,i)=>{const X=-(-D/2+t+pt[0]),Y=topY0+hg.earAbove-pt[1];
-        i?sh.lineTo(X,Y):sh.moveTo(X,Y);});
-      sh.closePath();
-      const hole=new THREE.Path();hole.absarc(-hg.pivotZ,topY0+t/2,hg.holeR,0,Math.PI*2,true);
-      sh.holes.push(hole);
-      const geo=new THREE.ExtrudeGeometry(sh,{depth:t,bevelEnabled:false});
-      geo.rotateY(Math.PI/2);
-      const m=new THREE.Mesh(geo,mat);
-      m.position.x=sx<0?-W/2:W/2-t;
-      add(m,[sx,0,0]);
+  const footLayers=s.feet?Math.ceil(16/t):0,footH=footLayers*t,y0=footH,topY=y0+H;
+  const bp=bodyProfiles(s),hg=s.lid==='articulada'?hinge(s):null;
+  const fh=s.handles?handleHole(W,H,s):null,sh=s.handlesSide?handleHole(D,H,s):null;
+
+  function flipWinding(geo){
+    if(geo.index){const idx=geo.index.array;
+      for(let i=0;i<idx.length;i+=3){const tmp=idx[i+1];idx[i+1]=idx[i+2];idx[i+2]=tmp;}
+      geo.index.needsUpdate=true;return;}
+    for(const name of['position','normal','uv']){
+      const at=geo.attributes[name];if(!at)continue;const a=at.array,sz=at.itemSize;
+      for(let i=0;i<at.count;i+=3)for(let k=0;k<sz;k++){
+        const i1=(i+1)*sz+k,i2=(i+2)*sz+k,tmp=a[i1];a[i1]=a[i2];a[i2]=tmp;}
+      at.needsUpdate=true;
     }
-  }else{
-    panel(t,H,D-2*t,-W/2+t/2,y0+H/2,0,[-1,0,0]);
-    panel(t,H,D-2*t,W/2-t/2,y0+H/2,0,[1,0,0]);
   }
-  panel(W,t,D,0,y0+t/2,0,[0,-.6,0]);                     // fundo
-  // encaixes verticais aparentes nos 4 cantos
-  if(s.showJoints){
-    const segH=H/(2*s.fingers-1);
-    for(const sx of[-1,1])for(const sz of[-1,1])for(let i=0;i<2*s.fingers-1;i++){
-      if(i%2)continue;
-      const m=new THREE.Mesh(new THREE.BoxGeometry(t+.7,segH*.94,t+.7),edge);
-      m.position.set(sx*(W/2-t/2),y0+segH*(i+.5),sz*(D/2-t/2));add(m,[sx*.35,0,sz*.35]);}
-    const nB=Math.max(3,Math.round(W/45)),segW=W/(2*nB-1);
-    for(const sz of[-1,1])for(let i=0;i<2*nB-1;i+=2){
-      const m=new THREE.Mesh(new THREE.BoxGeometry(segW*.92,t+.7,t+.7),edge);
-      m.position.set(-W/2+segW*(i+.5),y0+t/2,sz*(D/2-t/2));add(m,[0,0,sz*.3]);}
-  }
-  // divisórias
-  for(let i=1;i<=s.divX;i++)panel(t,H-t,D-2*t,-W/2+W*i/(s.divX+1),y0+(H+t)/2,0,[0,.45,0]);
-  for(let i=1;i<=s.divY;i++)panel(W-2*t,H-t,t,0,y0+(H+t)/2,-D/2+D*i/(s.divY+1),[0,.45,0]);
-  // pezinhos
-  if(s.feet)for(const sx of[-1,1])for(const sz of[-1,1])
-    panel(34,footH,34,sx*(W/2-34),footH/2,sz*(D/2-34),[0,-.8,0]);
-  // alças vazadas (anel escuro)
-  const handle=(x,y,z,ry)=>{
-    const shape=new THREE.Shape();shape.absellipse(0,0,Math.min(55,W*.2),13,0,Math.PI*2);
-    const hole=new THREE.Path();hole.absellipse(0,0,Math.min(55,W*.2)-7,7,0,Math.PI*2,true);shape.holes.push(hole);
-    const m=new THREE.Mesh(new THREE.ExtrudeGeometry(shape,{depth:2,bevelEnabled:false}),dark);
-    m.position.set(x,y,z);m.rotation.y=ry;add(m,[Math.sin(ry),0,Math.cos(ry)]);};
-  if(s.handles){handle(0,y0+H-42,D/2+1,0);handle(0,y0+H-42,-D/2-3,Math.PI)}
-  if(s.handlesSide){handle(-W/2-3,y0+H-42,0,-Math.PI/2);handle(W/2+1,y0+H-42,0,Math.PI/2)}
-  // gravação frente
-  if(s.engrave){const tp=textPlane(s.engrave,Math.min(W*.8,340),Math.min(W*.2,85));
-    tp.position.set(0,y0+H*.48,D/2+1.2);add(tp,[0,0,1.15]);}
-  // tampa
-  const topY=y0+H;
-  const lidPlate=(w,d,x,y,z,dir=[0,1,0],parent=null)=>{
-    let mesh;
-    if(s.corner==='arredondado'){
-      const r=Math.min(18,w/4,d/4),sh=new THREE.Shape(),x0=-w/2,y0s=-d/2;
-      sh.moveTo(x0+r,y0s);sh.lineTo(x0+w-r,y0s);sh.quadraticCurveTo(x0+w,y0s,x0+w,y0s+r);
-      sh.lineTo(x0+w,y0s+d-r);sh.quadraticCurveTo(x0+w,y0s+d,x0+w-r,y0s+d);
-      sh.lineTo(x0+r,y0s+d);sh.quadraticCurveTo(x0,y0s+d,x0,y0s+d-r);
-      sh.lineTo(x0,y0s+r);sh.quadraticCurveTo(x0,y0s,x0+r,y0s);
-      mesh=new THREE.Mesh(new THREE.ExtrudeGeometry(sh,{depth:t,bevelEnabled:false}),mat);
-      mesh.rotation.x=-Math.PI/2;mesh.position.set(x,y+t/2,z);
-    }else{mesh=new THREE.Mesh(new THREE.BoxGeometry(w,t,d),mat);mesh.position.set(x,y,z)}
+  /* extruda o MESMO perfil 2D do plano de corte e posiciona no espaço */
+  function profileMesh(pts,holes,depth,bx,by,bz,tr,dir,parent){
+    const shape=new THREE.Shape();
+    pts.forEach((p,i)=>i?shape.lineTo(p[0],p[1]):shape.moveTo(p[0],p[1]));
+    shape.closePath();
+    for(const ho of holes||[]){
+      const path=new THREE.Path();
+      if(ho.type==='circle')path.absarc(ho.cx,ho.cy,ho.r,0,Math.PI*2,true);
+      else if(ho.type==='ellipse')path.absellipse(ho.cx,ho.cy,ho.rx,ho.ry,0,Math.PI*2,true);
+      else{const x0=ho.cx-ho.w/2,x1=ho.cx+ho.w/2,y0h=ho.cy-ho.h/2,y1=ho.cy+ho.h/2;
+        path.moveTo(x0,y0h);path.lineTo(x0,y1);path.lineTo(x1,y1);path.lineTo(x1,y0h);path.closePath();}
+      shape.holes.push(path);
+    }
+    const geo=new THREE.ExtrudeGeometry(shape,{depth,bevelEnabled:false});
+    const m=new THREE.Matrix4().makeBasis(bx,by,bz).setPosition(tr);
+    geo.applyMatrix4(m);
+    if(m.determinant()<0)flipWinding(geo);
+    const mesh=new THREE.Mesh(geo,[mat,edge]);
     mesh.castShadow=true;mesh.receiveShadow=true;
-    if(parent){parent.add(mesh)}else{mesh.userData.base=mesh.position.clone();
-      mesh.userData.dir=new THREE.Vector3(...dir);boxGroup.add(mesh);parts.push(mesh)}
-    return mesh};
+    if(s.showJoints){
+      const lines=new THREE.LineSegments(new THREE.EdgesGeometry(geo,25),
+        new THREE.LineBasicMaterial({color:0x2a1a08,transparent:true,opacity:.38}));
+      mesh.add(lines);
+    }
+    (parent||boxGroup).add(mesh);
+    if(!parent){mesh.userData.base=mesh.position.clone();
+      mesh.userData.dir=new THREE.Vector3(...dir);parts.push(mesh);}
+    return mesh;
+  }
+  const V=(x,y,z)=>new THREE.Vector3(x,y,z);
+  // frente / traseira
+  profileMesh(bp.front,fh?[fh]:[],t,V(1,0,0),V(0,1,0),V(0,0,1),V(-W/2,y0,D/2-t),[0,0,1]);
+  profileMesh(bp.front,fh?[fh]:[],t,V(-1,0,0),V(0,1,0),V(0,0,-1),V(W/2,y0,-D/2+t),[0,0,-1]);
+  // laterais (perfil x: trás->frente)
+  const sideHoles=[...bp.side.holes,...(sh?[sh]:[])];
+  profileMesh(bp.side.pts,sideHoles,t,V(0,0,1),V(0,1,0),V(1,0,0),V(W/2-t,y0,-D/2),[1,0,0]);
+  profileMesh(bp.side.pts,sideHoles,t,V(0,0,1),V(0,1,0),V(1,0,0),V(-W/2,y0,-D/2),[-1,0,0]);
+  // fundo (perfil x: esq->dir, y: trás->frente)
+  profileMesh(bp.bottom,bp.bottomHoles,t,V(1,0,0),V(0,0,1),V(0,1,0),V(-W/2,y0,-D/2),[0,-.6,0]);
+  // divisórias
+  const dd=dividerData(s);
+  for(const x of dd.xs)
+    profileMesh(dividerProfile(D-2*t,s,dd.zs.map(z=>z+D/2-t),true),[],t,
+      V(0,0,1),V(0,1,0),V(1,0,0),V(x-t/2,y0,-(D/2-t)),[0,.45,0]);
+  for(const z of dd.zs)
+    profileMesh(dividerProfile(W-2*t,s,dd.xs.map(x=>x+W/2-t),false),[],t,
+      V(1,0,0),V(0,1,0),V(0,0,1),V(-(W/2-t),y0,z-t/2),[0,.45,0]);
+  // pezinhos (camadas coladas)
+  if(s.feet){
+    const fs=Math.min(34,W/3,D/3);
+    for(const sx of[-1,1])for(const sz of[-1,1]){
+      const m=new THREE.Mesh(new THREE.BoxGeometry(fs,footH,fs),mat);
+      m.position.set(sx*(W/2-fs/2),footH/2,sz*(D/2-fs/2));
+      m.castShadow=true;m.receiveShadow=true;boxGroup.add(m);
+      m.userData.base=m.position.clone();m.userData.dir=V(0,-.8,0);parts.push(m);
+    }
+  }
+  if(s.engrave){
+    const tp=textPlane(s.engrave,Math.min(W*.8,340),Math.min(W*.2,85));
+    tp.position.set(0,y0+H*.42,D/2+1.2);boxGroup.add(tp);
+    tp.userData.base=tp.position.clone();tp.userData.dir=V(0,0,1.15);parts.push(tp);
+  }
+  const lidTextMesh=(w,parent,x,y,z)=>{
+    if(!s.engrave)return;
+    const tp=textPlane(s.engrave,Math.min(w*.75,320),80);
+    tp.rotation.x=-Math.PI/2;tp.position.set(x,y,z);parent.add(tp);
+    if(parent===boxGroup){tp.userData.base=tp.position.clone();tp.userData.dir=V(0,1.15,0);parts.push(tp);}
+  };
+  // tampa horizontal genérica (perfil x: esq->dir, y: trás->frente)
+  const flatLid=(w,d,y,zOff,dir,parent)=>{
+    const mesh=profileMesh(lidProfile(w,d,s),[],t,V(1,0,0),V(0,0,1),V(0,1,0),
+      V(-w/2,y,-d/2+zOff),dir,parent);
+    return mesh;
+  };
   if(s.lid==='encaixe'){
-    lidPlate(W,D,0,topY+t/2,0);panel(W-2*t-1,t,D-2*t-1,0,topY-t/2,0,[0,.75,0]);
-    if(s.engrave){const tp=textPlane(s.engrave,Math.min(W*.75,320),80);
-      tp.rotation.x=-Math.PI/2;tp.position.set(0,topY+t+1.2,0);add(tp,[0,1.15,0]);}
+    flatLid(W,D,topY,0,[0,1,0]);
+    profileMesh(flatProfile(W-2*t-c,D-2*t-c),[],t,V(1,0,0),V(0,0,1),V(0,1,0),
+      V(-(W-2*t-c)/2,topY-t,-(D-2*t-c)/2),[0,.75,0]);
+    lidTextMesh(W,boxGroup,0,topY+t+1.2,0);
   }
   if(s.lid==='sobreposta'){
-    lidPlate(W+2*t,D+2*t,0,topY+t/2,0);
-    panel(W,24,t,0,topY-12,D/2+t/2,[0,.8,.3]);panel(W,24,t,0,topY-12,-D/2-t/2,[0,.8,-.3]);
-    panel(t,24,D,-W/2-t/2,topY-12,0,[-.3,.8,0]);panel(t,24,D,W/2+t/2,topY-12,0,[.3,.8,0]);
+    flatLid(W+2*t+c,D+2*t+c,topY,0,[0,1,0]);
+    profileMesh(flatProfile(W+2*t+c,24),[],t,V(1,0,0),V(0,1,0),V(0,0,1),V(-W/2-t-c/2,topY-24,D/2+c/2),[0,.8,.3]);
+    profileMesh(flatProfile(W+2*t+c,24),[],t,V(-1,0,0),V(0,1,0),V(0,0,-1),V(W/2+t+c/2,topY-24,-D/2-c/2),[0,.8,-.3]);
+    profileMesh(flatProfile(D+c,24),[],t,V(0,0,1),V(0,1,0),V(1,0,0),V(W/2+c/2,topY-24,-(D+c)/2),[.3,.8,0]);
+    profileMesh(flatProfile(D+c,24),[],t,V(0,0,1),V(0,1,0),V(1,0,0),V(-W/2-t-c/2,topY-24,-(D+c)/2),[-.3,.8,0]);
+    lidTextMesh(W+2*t+c,boxGroup,0,topY+t+1.2,0);
   }
   if(s.lid==='deslizante'){
-    panel(t,12,D,-W/2+t*1.5,topY-6,0,[-.4,.5,0]);panel(t,12,D,W/2-t*1.5,topY-6,0,[.4,.5,0]);
-    const slide=(s.open/115)*W*.72;
-    lidPlate(W-2*t,D,slide,topY+t/2,0,[.4,1,0]);
+    const grp=new THREE.Group();boxGroup.add(grp);
+    const slide=(s.open/115)*D*.7;
+    grp.position.set(0,0,slide);
+    flatLid(W,D,topY,0,[0,1,.4],grp);
+    for(const sx of[-1,1])
+      profileMesh(flatProfile(D-2*t-c,12),[],t,V(0,0,1),V(0,1,0),V(1,0,0),
+        V(sx>0?W/2-2*t-c:-W/2+t+c,topY-12,-(D-2*t-c)/2),[0,1,.4],grp);
     const knob=new THREE.Mesh(new THREE.CylinderGeometry(11,11,10,28),edge);
-    knob.position.set(slide,topY+t+5,D/2-26);add(knob,[.4,1.1,0]);
+    knob.position.set(0,topY+t+5,D/2-26);knob.castShadow=true;grp.add(knob);
+    lidTextMesh(W,grp,0,topY+t+1.2,0);
+    grp.userData.base=grp.position.clone();grp.userData.dir=V(0,1,.4);parts.push(grp);
   }
-  if(s.lid==='articulada'){
-    // dobradiça de pivô lateral: tampa gira no eixo dos pinos nas orelhas das laterais
-    const hg=hinge(s);
-    const pivot=new THREE.Group();pivot.position.set(0,topY+t/2,hg.pivotZ);boxGroup.add(pivot);
-    const lidMesh=new THREE.Mesh(new THREE.BoxGeometry(W-2*t,t,hg.lidDepth),mat);
-    lidMesh.position.set(0,0,(hg.lidBack+D/2)/2-hg.pivotZ);lidMesh.castShadow=true;pivot.add(lidMesh);
-    if(s.engrave){const tp=textPlane(s.engrave,Math.min(W*.75,320),80);
-      tp.rotation.x=-Math.PI/2;tp.position.set(0,t/2+1.2,(hg.lidBack+D/2)/2-hg.pivotZ);pivot.add(tp);}
-    // abas laterais da tampa (por dentro das orelhas), com furo quadrado no pivô
+  if(hg){
+    const pivot=new THREE.Group();
+    pivot.position.set(0,topY+t/2,hg.pivotZ);boxGroup.add(pivot);
+    // tampa entre as bochechas
+    profileMesh(lidProfile(hg.lidW,hg.lidDepth,s),[],t,V(1,0,0),V(0,0,1),V(0,1,0),
+      V(-hg.lidW/2,-t/2,hg.lidBack-hg.pivotZ),[0,1,0],pivot);
+    lidTextMesh(hg.lidW,pivot,0,t/2+1.2,(hg.lidBack+D/2)/2-hg.pivotZ);
+    // travessa sob a tampa, ligando as bochechas
+    profileMesh(flatProfile(hg.lidW,18),[],t,V(1,0,0),V(0,0,1),V(0,1,0),
+      V(-hg.lidW/2,-t/2-t,D/2-30-hg.pivotZ),[0,1,0],pivot);
+    const tab=tabProfile(s);
+    const tabHole={type:'rect',cx:0,cy:0,w:hg.pinW+c,h:hg.pinThick+c};
     for(const sx of[-1,1]){
-      const sh=new THREE.Shape();
-      tabOutline(s).forEach((pt,i)=>{const X=-(pt[0]-hg.tabR),Y=t/2-pt[1];
-        i?sh.lineTo(X,Y):sh.moveTo(X,Y);});
-      sh.closePath();
-      const a=(hg.pin+s.kerf)/2,hole=new THREE.Path();
-      hole.moveTo(-a,-a);hole.lineTo(a,-a);hole.lineTo(a,a);hole.lineTo(-a,a);hole.closePath();
-      sh.holes.push(hole);
-      const geo=new THREE.ExtrudeGeometry(sh,{depth:t,bevelEnabled:false});
-      geo.rotateY(Math.PI/2);
-      const tab=new THREE.Mesh(geo,mat);tab.castShadow=true;
-      tab.position.x=sx*(W/2-1.5*t)-t/2;
-      pivot.add(tab);
-      // pino quadrado em MDF atravessando aba + orelha (gira junto com a tampa)
-      const pin=new THREE.Mesh(new THREE.BoxGeometry(2*t+6,hg.pin,hg.pin),edge);
-      pin.position.set(sx*(W/2-t),0,0);pin.castShadow=true;pivot.add(pin);
+      // bochecha por dentro da orelha, com folga c
+      profileMesh(tab.local,[tabHole],t,V(0,0,1),V(0,1,0),V(1,0,0),
+        V(sx>0?W/2-2*t-c:-W/2+t+c,0,0),[sx,0,0],pivot);
+      // pino em camadas atravessando bochecha + orelha, tampinha externa
+      const pinLen=2*t+c+3;
+      const pin=new THREE.Mesh(new THREE.BoxGeometry(pinLen,hg.pinThick,hg.pinW),edge);
+      pin.position.set(sx*(W/2-t-c/2+0.5),0,0);pin.castShadow=true;pivot.add(pin);
+      const cap=new THREE.Mesh(new THREE.BoxGeometry(t,hg.pinThick+7,hg.pinW+7),edge);
+      cap.position.set(sx*(W/2+1+t/2),0,0);cap.castShadow=true;pivot.add(cap);
     }
-    pivot.rotation.x=-THREE.MathUtils.degToRad(Math.min(115,s.open));
-    pivot.userData.base=pivot.position.clone();pivot.userData.dir=new THREE.Vector3(0,1,-.25);parts.push(pivot);
+    pivot.rotation.x=-THREE.MathUtils.degToRad(clamp(s.open,0,115));
+    pivot.userData.base=pivot.position.clone();pivot.userData.dir=V(0,1,-.25);parts.push(pivot);
   }
   // vista explodida
   const ex=s.explode*Math.max(W,D)*.42;
   for(const p of parts)if(p.userData.base)p.position.copy(p.userData.base).addScaledVector(p.userData.dir,ex);
-  // enquadramento
   const R=Math.max(W,D,H)*1.55;
   if(!build.done){camera.position.set(R*.95,R*.72,R*1.05);build.done=true}
   controls.target.set(0,(H+footH)*.48,0);controls.update();
   sun.shadow.camera.left=-R;sun.shadow.camera.right=R;sun.shadow.camera.top=R;sun.shadow.camera.bottom=-R;
   updateInfo(s);
 }
+function holeArea(ho){
+  if(ho.type==='circle')return Math.PI*ho.r*ho.r;
+  if(ho.type==='ellipse')return Math.PI*ho.rx*ho.ry;
+  return ho.w*ho.h;
+}
+function holePerim(ho){
+  if(ho.type==='circle')return 2*Math.PI*ho.r;
+  if(ho.type==='ellipse')return Math.PI*(3*(ho.rx+ho.ry)-Math.sqrt((3*ho.rx+ho.ry)*(ho.rx+3*ho.ry)));
+  return 2*(ho.w+ho.h);
+}
 function updateInfo(s){
   const ps=panels(s);let area=0,cut=0;
-  for(const p of ps){const q=p.qty||1;area+=p.w*p.h*q;
-    let per=0;for(let i=0;i<p.pts.length;i++){const a=p.pts[i],b=p.pts[(i+1)%p.pts.length];
-      per+=Math.hypot(b[0]-a[0],b[1]-a[1])}cut+=per*q;}
+  for(const p of ps){
+    const q=p.qty||1;
+    let a=Math.abs(polyArea(p.pts)),per=0;
+    for(let i=0;i<p.pts.length;i++){const u=p.pts[i],v=p.pts[(i+1)%p.pts.length];
+      per+=Math.hypot(v[0]-u[0],v[1]-u[1]);}
+    for(const ho of p.holes||[]){a-=holeArea(ho);per+=holePerim(ho);}
+    area+=a*q;cut+=per*q;
+  }
   $('stArea').textContent=(area/1e6).toFixed(2)+' m²';
   $('stSheets').textContent=Math.max(1,Math.ceil(area/(600*400)*1.18));
   $('stWeight').textContent=(area/1e6*(s.t/1000)*750).toFixed(1)+' kg';
   $('stCut').textContent=(cut/1000).toFixed(1)+' m';
   $('parts').innerHTML='<table><tr><th>Peça</th><th>Medida (mm)</th><th>Qtd</th></tr>'+
     ps.map(p=>`<tr><td>${p.name}</td><td>${Math.round(p.w)} × ${Math.round(p.h)}</td><td>${p.qty||1}</td></tr>`).join('')+'</table>';
+  const ws=warnings(s),warn=$('warn');
+  warn.style.display=ws.length?'block':'none';
+  warn.innerHTML=ws.join('<br>');
   $('layout').innerHTML=svgString(s);
 }
 function resize(){const w=view.clientWidth,h=view.clientHeight;
