@@ -54,7 +54,7 @@ footer{text-align:center;color:var(--mut);font-size:12px;padding:8px 16px 26px}
 
 <h2>🎁 Tampa</h2>
 <div class="seg" id="lidSeg">
-<button data-v="none">Sem tampa</button><button data-v="encaixe" class="on">Encaixe</button><button data-v="sobreposta">Sobreposta</button><button data-v="deslizante">Deslizante</button><button data-v="articulada">Articulada · dobradiça MDF</button>
+<button data-v="none">Sem tampa</button><button data-v="encaixe" class="on">Encaixe</button><button data-v="sobreposta">Sobreposta</button><button data-v="deslizante">Deslizante</button><button data-v="articulada">Articulada · pivô lateral MDF</button>
 </div>
 <div class="row"><label>Abertura da tampa<small>ângulo da articulada / deslize</small></label><input type="number" id="open" value="35" min="0" max="115"></div>
 <input type="range" id="openR" min="0" max="115" value="35">
@@ -106,7 +106,7 @@ footer{text-align:center;color:var(--mut);font-size:12px;padding:8px 16px 26px}
 </div>
 </div>
 <div class="card" style="margin-top:16px"><h2>🧾 Lista de peças</h2><div id="parts"></div>
-<p class="note">Medidas em milímetros. Encaixes já consideram a espessura e o kerf informado. Na tampa articulada, os knuckles da dobradiça são cortados na própria tampa/traseira e usam pino de madeira/metal de Ø4&nbsp;mm (furos incluídos no plano).</p></div>
+<p class="note">Medidas em milímetros. Encaixes já consideram a espessura e o kerf informado. Na tampa articulada, a dobradiça é de pivô lateral (como na caixa de caneta): as laterais têm orelha arredondada com furo redondo, a tampa tem abas laterais com furo quadrado e o pino em MDF (2 camadas coladas por pino) atravessa os dois lados — tudo incluído no plano de corte.</p></div>
 </section>
 </main>
 <footer>Criado por Adonias Nascimento · ZeusBox 3D — confira sempre uma peça de teste antes da produção.</footer>
@@ -145,15 +145,51 @@ function outline(w,h,e,n,d){
   p=p.concat(edgePts(0,h,0,0,-1,0,e.left,n,d));
   return p;
 }
+/* dobradiça de pivô lateral: orelha arredondada nas laterais + aba na tampa + pino quadrado em MDF */
+function hinge(s){
+  const pin=Math.min(10,Math.max(4,s.t*1.5));
+  const earR=Math.max(9,Math.min(20,s.D*0.09),pin*0.78+4);
+  const earAbove=earR+s.t/2, pivotZ=-s.D/2+s.t+earR, lidBack=pivotZ-earR*0.18;
+  return{pin,earR,earAbove,pivotZ,lidBack,lidDepth:s.D/2-lidBack,holeR:pin*0.72+s.kerf,tabR:earR-1.5};
+}
+/* lateral com orelha: coords x=trás->frente, y p/ baixo a partir do topo da orelha */
+function sideOutline(s){
+  const w=s.D-2*s.t,H=s.H,d=s.t+s.kerf,n=s.fingers,hg=hinge(s),top=hg.earAbove;
+  let p=[[w,top]];
+  p=p.concat(edgePts(w,top,w,top+H,1,0,'slot',n,d));
+  p=p.concat(edgePts(w,top+H,0,top+H,0,1,'tab',n,d));
+  p=p.concat(edgePts(0,top+H,0,top,-1,0,'slot',n,d));
+  p.push([0,hg.earR]);
+  for(let i=1;i<=14;i++){const a=Math.PI-i/14*Math.PI;
+    p.push([hg.earR+hg.earR*Math.cos(a),hg.earR-hg.earR*Math.sin(a)]);}
+  for(let i=1;i<=6;i++){const u=i/6; // filete côncavo da orelha até a borda superior
+    p.push([2*hg.earR+10*u,hg.earR+(top-hg.earR)*u*u]);}
+  return p;
+}
+/* aba lateral da tampa: furo quadrado no pivô, parte arredondada embaixo, cauda sob a tampa */
+function tabOutline(s){
+  const hg=hinge(s),Rt=hg.tabR,tail=16,w=2*Rt+tail;
+  let p=[[Rt*0.45,0],[w,0],[w,s.t+6]];
+  for(let i=0;i<=16;i++){const a=(-35-i/16*145)*Math.PI/180;
+    p.push([Rt+Rt*Math.cos(a),s.t/2-Rt*Math.sin(a)]);}
+  return p;
+}
 function panels(s){
   const {W,D,H,t}=s,d=t+s.kerf,n=s.fingers,list=[];
   const add=(name,w,h,e,extra={})=>list.push({name,w,h,pts:outline(w,h,e,n,d),...extra});
   const F={top:'flat',bottom:'tab',left:'tab',right:'tab'};
   const Sd={top:'flat',bottom:'tab',left:'slot',right:'slot'};
   add('Frente',W,H,F,{handle:s.handles,text:s.engrave});
-  add('Traseira',W,H,s.lid==='articulada'?{...F,top:'tab'}:F,{handle:s.handles,hinge:s.lid==='articulada'});
-  add('Lateral esquerda',D-2*t,H,Sd,{handle:s.handlesSide});
-  add('Lateral direita',D-2*t,H,Sd,{handle:s.handlesSide});
+  add('Traseira',W,H,F,{handle:s.handles});
+  if(s.lid==='articulada'){
+    const hg=hinge(s);
+    for(const nm of['Lateral esquerda (orelha do pivô)','Lateral direita (orelha do pivô)'])
+      list.push({name:nm,w:D-2*t,h:H+hg.earAbove,pts:sideOutline(s),handle:s.handlesSide,
+        handleY:hg.earAbove+42,holes:[{type:'circle',cx:hg.earR,cy:hg.earR,r:hg.holeR}]});
+  }else{
+    add('Lateral esquerda',D-2*t,H,Sd,{handle:s.handlesSide});
+    add('Lateral direita',D-2*t,H,Sd,{handle:s.handlesSide});
+  }
   add('Fundo',W,D,{top:'slot',bottom:'slot',left:'slot',right:'slot'});
   if(s.lid==='encaixe'){add('Tampa',W,D,{top:'flat',bottom:'flat',left:'flat',right:'flat'},{text:s.engrave,flat:true});
     add('Encaixe interno da tampa',W-2*t-1,D-2*t-1,{top:'flat',bottom:'flat',left:'flat',right:'flat'},{flat:true});}
@@ -162,7 +198,13 @@ function panels(s){
     add('Aba lateral da tampa ×2',D,24,{top:'flat',bottom:'flat',left:'flat',right:'flat'},{flat:true,qty:2});}
   if(s.lid==='deslizante'){add('Tampa deslizante',W-2*t,D,{top:'flat',bottom:'flat',left:'flat',right:'flat'},{text:s.engrave,flat:true});
     add('Trilho/guia ×2',D,14,{top:'flat',bottom:'flat',left:'flat',right:'flat'},{flat:true,qty:2});}
-  if(s.lid==='articulada'){add('Tampa articulada (dobradiça MDF)',W,D,{top:'tab',bottom:'flat',left:'flat',right:'flat'},{text:s.engrave,hinge:true});}
+  if(s.lid==='articulada'){
+    const hg=hinge(s);
+    add('Tampa articulada (pivô lateral)',W-2*t,hg.lidDepth,{top:'flat',bottom:'flat',left:'flat',right:'flat'},{text:s.engrave,flat:true});
+    list.push({name:'Aba lateral da tampa (furo quadrado) ×2',w:2*hg.tabR+16,h:hg.tabR+t/2,
+      pts:tabOutline(s),qty:2,holes:[{type:'square',cx:hg.tabR,cy:t/2,size:hg.pin+s.kerf}]});
+    add('Pino MDF da dobradiça ×4 (2 camadas por pino)',2*t+6,hg.pin,{top:'flat',bottom:'flat',left:'flat',right:'flat'},{flat:true,qty:4});
+  }
   for(let i=0;i<s.divX;i++)add('Divisória vertical '+(i+1),D-2*t,H-t,{top:'flat',bottom:'tab',left:'flat',right:'flat'});
   for(let i=0;i<s.divY;i++)add('Divisória horizontal '+(i+1),W-2*t,H-t,{top:'flat',bottom:'tab',left:'flat',right:'flat'});
   if(s.feet)add('Pezinho ×4',34,34,{top:'flat',bottom:'flat',left:'flat',right:'flat'},{flat:true,qty:4});
@@ -180,10 +222,11 @@ function svgString(s){
   const{ps,width,height}=layoutPanels(s);let out='';
   for(const p of ps){
     out+=`<path d="${pathD(p.pts,p.x,p.y)}" fill="none" stroke="#111" stroke-width="0.6"/>`;
-    if(p.handle){const cx=p.x+p.w/2,cy=p.y+Math.min(42,p.h*0.25);
+    if(p.handle){const cx=p.x+p.w/2,cy=p.y+(p.handleY||Math.min(42,p.h*0.25));
       out+=`<ellipse cx="${cx}" cy="${cy}" rx="${Math.min(55,p.w*0.22)}" ry="13" fill="none" stroke="#d00" stroke-width="0.6"/>`;}
-    if(p.hinge){for(let i=0;i<s.fingers;i++){const cx=p.x+p.w*(i+0.5)/s.fingers;
-      out+=`<circle cx="${cx.toFixed(1)}" cy="${(p.y-2).toFixed(1)}" r="2" fill="none" stroke="#00a" stroke-width="0.6"/>`;}}
+    if(p.holes)for(const ho of p.holes){
+      if(ho.type==='circle')out+=`<circle cx="${(p.x+ho.cx).toFixed(1)}" cy="${(p.y+ho.cy).toFixed(1)}" r="${ho.r.toFixed(2)}" fill="none" stroke="#00a" stroke-width="0.6"/>`;
+      else{const a=ho.size/2;out+=`<rect x="${(p.x+ho.cx-a).toFixed(1)}" y="${(p.y+ho.cy-a).toFixed(1)}" width="${ho.size.toFixed(2)}" height="${ho.size.toFixed(2)}" fill="none" stroke="#00a" stroke-width="0.6"/>`;}}
     if(p.text)out+=`<text x="${p.x+p.w/2}" y="${p.y+p.h/2}" font-size="${Math.max(14,Math.min(42,p.w/9))}" text-anchor="middle" font-family="Arial" font-weight="bold" fill="#06c">${p.text.replace(/[<>&]/g,'')}</text>`;
     out+=`<text x="${p.x}" y="${p.y+p.h+s.t+14}" font-size="12" font-family="Arial" fill="#555">${p.name} — ${Math.round(p.w)}×${Math.round(p.h)} mm</text>`;
   }
@@ -194,11 +237,12 @@ function dxfString(s){
   const poly=(pts,ox,oy,layer)=>{o+=`0\nLWPOLYLINE\n8\n${layer}\n90\n${pts.length}\n70\n1\n`;
     for(const p of pts)o+=`10\n${(p[0]+ox).toFixed(3)}\n20\n${-(p[1]+oy).toFixed(3)}\n`;};
   for(const p of ps){poly(p.pts,p.x,p.y,'CORTE');
-    if(p.handle){const cx=p.x+p.w/2,cy=p.y+Math.min(42,p.h*0.25),rx=Math.min(55,p.w*0.22),pts=[];
+    if(p.handle){const cx=p.x+p.w/2,cy=p.y+(p.handleY||Math.min(42,p.h*0.25)),rx=Math.min(55,p.w*0.22),pts=[];
       for(let i=0;i<36;i++){const a=i/36*Math.PI*2;pts.push([cx+Math.cos(a)*rx,cy+Math.sin(a)*13])}
       poly(pts,0,0,'ALCA');}
-    if(p.hinge)for(let i=0;i<s.fingers;i++){const cx=p.x+p.w*(i+0.5)/s.fingers;
-      o+=`0\nCIRCLE\n8\nDOBRADICA\n10\n${cx.toFixed(3)}\n20\n${(-(p.y-2)).toFixed(3)}\n40\n2\n`;}}
+    if(p.holes)for(const ho of p.holes){
+      if(ho.type==='circle')o+=`0\nCIRCLE\n8\nDOBRADICA\n10\n${(p.x+ho.cx).toFixed(3)}\n20\n${(-(p.y+ho.cy)).toFixed(3)}\n40\n${ho.r.toFixed(3)}\n`;
+      else{const a=ho.size/2;poly([[p.x+ho.cx-a,p.y+ho.cy-a],[p.x+ho.cx+a,p.y+ho.cy-a],[p.x+ho.cx+a,p.y+ho.cy+a],[p.x+ho.cx-a,p.y+ho.cy+a]],0,0,'DOBRADICA');}}}
   return o+'0\nENDSEC\n0\nEOF\n';
 }
 
@@ -252,8 +296,26 @@ function build(){
   const{W,D,H,t}=s,footH=s.feet?16:0,y0=footH;
   panel(W,H,t,0,y0+H/2,D/2-t/2,[0,0,1]);                 // frente
   panel(W,H,t,0,y0+H/2,-D/2+t/2,[0,0,-1]);               // traseira
-  panel(t,H,D-2*t,-W/2+t/2,y0+H/2,0,[-1,0,0]);
-  panel(t,H,D-2*t,W/2-t/2,y0+H/2,0,[1,0,0]);
+  if(s.lid==='articulada'){
+    // laterais com orelha arredondada e furo redondo do pivô
+    const hg=hinge(s),topY0=y0+H;
+    for(const sx of[-1,1]){
+      const sh=new THREE.Shape();
+      sideOutline(s).forEach((pt,i)=>{const X=-(-D/2+t+pt[0]),Y=topY0+hg.earAbove-pt[1];
+        i?sh.lineTo(X,Y):sh.moveTo(X,Y);});
+      sh.closePath();
+      const hole=new THREE.Path();hole.absarc(-hg.pivotZ,topY0+t/2,hg.holeR,0,Math.PI*2,true);
+      sh.holes.push(hole);
+      const geo=new THREE.ExtrudeGeometry(sh,{depth:t,bevelEnabled:false});
+      geo.rotateY(Math.PI/2);
+      const m=new THREE.Mesh(geo,mat);
+      m.position.x=sx<0?-W/2:W/2-t;
+      add(m,[sx,0,0]);
+    }
+  }else{
+    panel(t,H,D-2*t,-W/2+t/2,y0+H/2,0,[-1,0,0]);
+    panel(t,H,D-2*t,W/2-t/2,y0+H/2,0,[1,0,0]);
+  }
   panel(W,t,D,0,y0+t/2,0,[0,-.6,0]);                     // fundo
   // encaixes verticais aparentes nos 4 cantos
   if(s.showJoints){
@@ -319,22 +381,31 @@ function build(){
     knob.position.set(slide,topY+t+5,D/2-26);add(knob,[.4,1.1,0]);
   }
   if(s.lid==='articulada'){
-    // dobradiça MDF: knuckles alternados tampa/caixa + pino
-    const pivot=new THREE.Group();pivot.position.set(0,topY+t/2,-D/2);boxGroup.add(pivot);
-    const lidMesh=new THREE.Mesh(new THREE.BoxGeometry(W,t,D),mat);
-    lidMesh.position.set(0,0,D/2);lidMesh.castShadow=true;pivot.add(lidMesh);
+    // dobradiça de pivô lateral: tampa gira no eixo dos pinos nas orelhas das laterais
+    const hg=hinge(s);
+    const pivot=new THREE.Group();pivot.position.set(0,topY+t/2,hg.pivotZ);boxGroup.add(pivot);
+    const lidMesh=new THREE.Mesh(new THREE.BoxGeometry(W-2*t,t,hg.lidDepth),mat);
+    lidMesh.position.set(0,0,(hg.lidBack+D/2)/2-hg.pivotZ);lidMesh.castShadow=true;pivot.add(lidMesh);
     if(s.engrave){const tp=textPlane(s.engrave,Math.min(W*.75,320),80);
-      tp.rotation.x=-Math.PI/2;tp.position.set(0,t/2+1.2,D/2);pivot.add(tp);}
-    const n=s.fingers,seg=W/(2*n-1),r=Math.max(7,t*2.1);
-    for(let i=0;i<2*n-1;i++){
-      const cyl=new THREE.Mesh(new THREE.CylinderGeometry(r,r,seg*.92,22),i%2?edge:mat);
-      cyl.rotation.z=Math.PI/2;cyl.castShadow=true;
-      cyl.position.set(-W/2+seg*(i+.5),0,0);
-      if(i%2===0)pivot.add(cyl);else{cyl.position.y=topY+t/2;cyl.position.z=-D/2;add(cyl,[0,.25,-.6])}
+      tp.rotation.x=-Math.PI/2;tp.position.set(0,t/2+1.2,(hg.lidBack+D/2)/2-hg.pivotZ);pivot.add(tp);}
+    // abas laterais da tampa (por dentro das orelhas), com furo quadrado no pivô
+    for(const sx of[-1,1]){
+      const sh=new THREE.Shape();
+      tabOutline(s).forEach((pt,i)=>{const X=-(pt[0]-hg.tabR),Y=t/2-pt[1];
+        i?sh.lineTo(X,Y):sh.moveTo(X,Y);});
+      sh.closePath();
+      const a=(hg.pin+s.kerf)/2,hole=new THREE.Path();
+      hole.moveTo(-a,-a);hole.lineTo(a,-a);hole.lineTo(a,a);hole.lineTo(-a,a);hole.closePath();
+      sh.holes.push(hole);
+      const geo=new THREE.ExtrudeGeometry(sh,{depth:t,bevelEnabled:false});
+      geo.rotateY(Math.PI/2);
+      const tab=new THREE.Mesh(geo,mat);tab.castShadow=true;
+      tab.position.x=sx*(W/2-1.5*t)-t/2;
+      pivot.add(tab);
+      // pino quadrado em MDF atravessando aba + orelha (gira junto com a tampa)
+      const pin=new THREE.Mesh(new THREE.BoxGeometry(2*t+6,hg.pin,hg.pin),edge);
+      pin.position.set(sx*(W/2-t),0,0);pin.castShadow=true;pivot.add(pin);
     }
-    const pin=new THREE.Mesh(new THREE.CylinderGeometry(2.2,2.2,W+16,16),
-      new THREE.MeshStandardMaterial({color:0xb9c4d4,metalness:.85,roughness:.3}));
-    pin.rotation.z=Math.PI/2;pin.position.set(0,topY+t/2,-D/2);add(pin,[0,.3,-.8]);
     pivot.rotation.x=-THREE.MathUtils.degToRad(Math.min(115,s.open));
     pivot.userData.base=pivot.position.clone();pivot.userData.dir=new THREE.Vector3(0,1,-.25);parts.push(pivot);
   }
