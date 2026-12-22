@@ -108,7 +108,7 @@ footer{text-align:center;color:var(--mut);font-size:12px;padding:8px 16px 26px}
 </div>
 </div>
 <div class="card" style="margin-top:16px"><h2>🧾 Lista de peças</h2><div id="parts"></div>
-<p class="note">Medidas em milímetros, dimensões externas da caixa (a tampa vai por cima da altura). Os encaixes são dentes reais que atravessam a espessura e ficam rentes à face externa: frente/traseira têm dentes nas arestas verticais e no fundo, as laterais têm as cavidades correspondentes e dentes no fundo, e o fundo tem as cavidades de todas as paredes — tudo complementar, com a folga do kerf. Na tampa articulada, a dobradiça é de pivô lateral (como na caixa de caneta da foto): orelha arredondada nas laterais com furo redondo, bochechas da tampa por dentro das orelhas com furo retangular, tampa entre as bochechas e pino em MDF em camadas coladas com tampinha externa. O plano de corte desenha <b>cada cópia</b> das peças repetidas.</p></div>
+<p class="note">Medidas em milímetros, dimensões externas da caixa (a tampa vai por cima da altura). Os encaixes são dentes reais que atravessam a espessura e ficam rentes à face externa: frente/traseira têm dentes nas arestas verticais e no fundo, as laterais têm as cavidades correspondentes e dentes no fundo, e o fundo tem as cavidades de todas as paredes — tudo complementar, com a folga do kerf. Na tampa articulada, a dobradiça é de pivô lateral (como na caixa de caneta da foto): orelha arredondada começando rente atrás nas laterais (com o encaixe maior logo abaixo dela) e furo redondo, bochechas da tampa por dentro das orelhas com furo retangular, tampa entre as bochechas e pino em MDF em camadas coladas com tampinha externa. O plano de corte desenha <b>cada cópia</b> das peças repetidas.</p></div>
 </section>
 </main>
 <footer>Criado por Adonias Nascimento · ZeusBox 3D — confira sempre uma peça de teste antes da produção.</footer>
@@ -209,16 +209,28 @@ function gridProfile(w,h,notches){
 function polyArea(pts){let a=0;for(let i=0;i<pts.length;i++){const p=pts[i],q=pts[(i+1)%pts.length];
   a+=p[0]*q[1]-q[0]*p[1];}return a/2;}
 /* perfil retangular com encaixes nas arestas: edges {left,right,bottom,top} = 'tooth'|'notch'|'flat' */
+/* spec de aresta: 'tooth'|'notch'|'flat' ou {phase,dropTop,mergeTop}.
+   dropTop: sem cavidade no segmento do topo (segmento sólido MAIOR, fundindo os dois
+   segmentos superiores). mergeTop: cavidade fundindo os dois segmentos superiores.
+   Usado no canto traseiro da articulada: embaixo da orelha vai o encaixe MAIOR
+   (lateral sólida), não o menor. */
+function edgeNotches(L,spec,s){
+  if(!spec||spec==='flat')return[];
+  const phase=typeof spec==='string'?spec:spec.phase,seg=segCountFor(L,s),w=L/seg;
+  let ivs=notchIntervals(L,phase,seg,s.kerf);
+  if(typeof spec==='object'&&spec.dropTop)ivs=ivs.filter(iv=>iv[1]<L-1e-9);
+  if(typeof spec==='object'&&spec.mergeTop){
+    ivs=ivs.filter(iv=>iv[1]<=L-2*w+1e-9);
+    ivs.push([Math.max(0,L-2*w-s.kerf/2),L]);
+  }
+  return ivs;
+}
 function rectProfile(w,h,edges,s,extraNotches=[]){
-  const t=s.t,c=s.kerf,notches=[...extraNotches];
-  if(edges.left&&edges.left!=='flat')
-    for(const iv of notchIntervals(h,edges.left,segCountFor(h,s),c))notches.push([0,iv[0],t,iv[1]]);
-  if(edges.right&&edges.right!=='flat')
-    for(const iv of notchIntervals(h,edges.right,segCountFor(h,s),c))notches.push([w-t,iv[0],w,iv[1]]);
-  if(edges.bottom&&edges.bottom!=='flat')
-    for(const iv of notchIntervals(w,edges.bottom,segCountFor(w,s),c))notches.push([iv[0],0,iv[1],t]);
-  if(edges.top&&edges.top!=='flat')
-    for(const iv of notchIntervals(w,edges.top,segCountFor(w,s),c))notches.push([iv[0],h-t,iv[1],h]);
+  const t=s.t,notches=[...extraNotches];
+  for(const iv of edgeNotches(h,edges.left,s))notches.push([0,iv[0],t,iv[1]]);
+  for(const iv of edgeNotches(h,edges.right,s))notches.push([w-t,iv[0],w,iv[1]]);
+  for(const iv of edgeNotches(w,edges.bottom,s))notches.push([iv[0],0,iv[1],t]);
+  for(const iv of edgeNotches(w,edges.top,s))notches.push([iv[0],h-t,iv[1],h]);
   return gridProfile(w,h,notches);
 }
 function flatProfile(w,h){return[[0,0],[w,0],[w,h],[0,h]];}
@@ -238,29 +250,40 @@ function lidProfile(w,d,s){
 function hinge(s){
   const t=s.t,c=s.kerf;
   let pinW=clamp(1.7*t,5,11);
-  let layers=clamp(Math.round(pinW/t),1,3);
+  /* caixa pequena (tipo caneta da foto): pino de 1 camada, senão a orelha fica
+     gigante e avança pra frente ocupando metade da profundidade */
+  let layers=(s.D<75||s.H<75)?1:clamp(Math.round(pinW/t),1,3);
+  if(layers===1)pinW=clamp(1.5*t,4.2,7);
   let pinThick=layers*t;
   if(pinThick>14){layers=1;pinThick=t;}
   const holeR=0.5*Math.hypot(pinW,pinThick)+c/2+0.25;
-  let tabR=Math.max(10,holeR+4,t+6);
-  const tabRmax=(s.D-3*t-18)/2;               // orelha + filete precisam caber na profundidade
-  const fits=tabRmax>=8;
+  /* orelha COMEÇA ATRÁS: dorso tangente/rente à borda traseira (x=0) e pivô o mais
+     perto de trás que o furo + material permitem — nada de levar a dobradiça pra frente.
+     tabR enxuto (material justo em volta do furo da bochecha) p/ orelha não avançar. */
+  let tabR=Math.max(holeR+2.6,5.8);
+  const tabRmax=(s.D-3*t-14)/2;               // orelha + filete precisam caber na profundidade
+  const fits=tabRmax>=6;
   if(fits)tabR=Math.min(tabR,tabRmax);
-  const earR=tabR+t+1;                          // dorso da orelha rente à face traseira externa
-  const pivotX=t+tabR+1;                        // pivô medido da face traseira externa (coords da lateral)
+  const earR=tabR+t+1;                          // raio da orelha; bochecha livre da parede traseira (x>=t+1)
+  const pivotX=earR;                            // pivô a earR da traseira: dorso da orelha em x=0, rente atrás
   const pivotZ=-s.D/2+pivotX;
   const lidBack=-s.D/2+t+1;                     // borda traseira da tampa: 1mm livre da parede traseira
   const tailX=Math.max(tabR+6,Math.min(tabR+16,s.D-2*t-tabR-3));
   return{pinW,pinThick,layers,holeR,tabR,earR,pivotX,pivotZ,pivotY:s.H+t/2,
     earAbove:earR+t/2,lidBack,lidDepth:s.D/2-lidBack,lidW:Math.max(10,s.W-4*t-2*c),
-    tailX,tailH:10,filletX:pivotX+earR+8,fits};
+    tailX,tailH:10,filletX:pivotX+earR+3,fits};   // filete logo na frente da orelha, sem avançar
 }
-/* lateral (x: trás->frente, y: baixo->cima); com orelha do pivô se articulada */
+function hingeActive(s){if(s.lid!=='articulada')return null;const hg=hinge(s);
+  return(hg.fits&&hg.filletX<s.D-s.t)?hg:null;}
+/* lateral (x: trás->frente, y: baixo->cima); com orelha do pivô se articulada.
+   Na articulada o encaixe traseiro perto da dobradiça é o MAIOR: os dois segmentos
+   superiores fundem num segmento sólido da lateral logo abaixo da orelha. */
 function sideProfile(s){
-  const body=rectProfile(s.D,s.H,{left:'notch',right:'notch',bottom:'tooth',top:'flat'},s);
-  if(s.lid!=='articulada')return{pts:body,h:s.H,holes:[]};
-  const hg=hinge(s),H=s.H;
-  if(hg.filletX>=s.D-s.t)return{pts:body,h:s.H,holes:[]}; // sem espaço p/ orelha: aviso na tela
+  const hg=hingeActive(s);
+  const body=rectProfile(s.D,s.H,{left:hg?{phase:'notch',dropTop:true}:'notch',
+    right:'notch',bottom:'tooth',top:'flat'},s);
+  if(!hg)return{pts:body,h:s.H,holes:[]};
+  const H=s.H;
   const ear=[];
   // filete côncavo da borda superior até o arco da orelha
   const a0=-25*Math.PI/180;
@@ -271,7 +294,7 @@ function sideProfile(s){
               (1-u)*(1-u)*p0[1]+2*(1-u)*u*ctrl[1]+u*u*arcStart[1]]);}
   for(let a=-18;a<=180;a+=6){const r=a*Math.PI/180;
     ear.push([hg.pivotX+hg.earR*Math.cos(r),hg.pivotY+hg.earR*Math.sin(r)]);}
-  ear.push([0,H],[s.t,H]);
+  ear.push([0,H]); // dorso da orelha desce rente à borda traseira até o segmento maior do encaixe
   // emenda na aresta superior do corpo (percorrida da frente p/ trás)
   const pts=[];let spliced=false;
   for(let i=0;i<body.length;i++){
@@ -353,9 +376,15 @@ function bottomSlots(s){
 }
 function bodyProfiles(s){
   const front=rectProfile(s.W,s.H,{left:'tooth',right:'tooth',bottom:'tooth',top:'flat'},s);
+  /* traseira da articulada: cavidade MAIOR no topo (dois segmentos fundidos),
+     complementar ao segmento sólido maior da lateral embaixo da orelha */
+  const back=hingeActive(s)
+    ?rectProfile(s.W,s.H,{left:{phase:'tooth',mergeTop:true},right:{phase:'tooth',mergeTop:true},
+        bottom:'tooth',top:'flat'},s)
+    :front;
   const side=sideProfile(s);
   const bottom=rectProfile(s.W,s.D,{left:'notch',right:'notch',bottom:'notch',top:'notch'},s);
-  return{front,side,bottom,bottomHoles:bottomSlots(s)};
+  return{front,back,side,bottom,bottomHoles:bottomSlots(s)};
 }
 function panels(s){
   const{W,D,H,t}=s,c=s.kerf,list=[],bp=bodyProfiles(s),hg=s.lid==='articulada'?hinge(s):null;
@@ -363,7 +392,7 @@ function panels(s){
   const fh=s.handles?handleHole(W,H,s):null,sh=s.handlesSide?handleHole(D,H,s):null;
   const textF=s.engrave?{str:s.engrave,cx:W/2,cy:H*0.42,size:clamp(W/9,14,42)}:null;
   add('Frente',W,H,bp.front,{holes:fh?[fh]:[],text:textF});
-  add('Traseira',W,H,bp.front,{holes:fh?[fh]:[]});
+  add('Traseira',W,H,bp.back,{holes:fh?[fh]:[]});
   add('Lateral esquerda',D,bp.side.h,bp.side.pts,{holes:[...bp.side.holes,...(sh?[sh]:[])]});
   add('Lateral direita',D,bp.side.h,bp.side.pts,{holes:[...bp.side.holes,...(sh?[sh]:[])]});
   add('Fundo',W,D,bp.bottom,{holes:bp.bottomHoles});
@@ -561,7 +590,7 @@ function build(){
   const V=(x,y,z)=>new THREE.Vector3(x,y,z);
   // frente / traseira
   profileMesh(bp.front,fh?[fh]:[],t,V(1,0,0),V(0,1,0),V(0,0,1),V(-W/2,y0,D/2-t),[0,0,1]);
-  profileMesh(bp.front,fh?[fh]:[],t,V(-1,0,0),V(0,1,0),V(0,0,-1),V(W/2,y0,-D/2+t),[0,0,-1]);
+  profileMesh(bp.back,fh?[fh]:[],t,V(-1,0,0),V(0,1,0),V(0,0,-1),V(W/2,y0,-D/2+t),[0,0,-1]);
   // laterais (perfil x: trás->frente)
   const sideHoles=[...bp.side.holes,...(sh?[sh]:[])];
   profileMesh(bp.side.pts,sideHoles,t,V(0,0,1),V(0,1,0),V(1,0,0),V(W/2-t,y0,-D/2),[1,0,0]);
